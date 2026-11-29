@@ -794,69 +794,56 @@
       "projectId": 301
     },
     {
-      "port": 3031,
-      "url": "http://localhost:3031",
-      "startCommand": null,
-      "description": "Embedding Explorer API (PureScript -> Python via purepy, Flask + UMAP + GloVe). Docker Compose service `ee-server`; not lazy-spawnable, so startCommand is null. Bring the stack up with: cd /Users/afc/work/afc-work/purescript-hylograph-showcases/polyglot-pythia-showcases && docker compose up -d ee-server",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "mbp-docker",
       "role": "ee-api",
+      "port": 3031,
+      "url": "http://127.0.0.1:3031",
+      "startCommand": "cd /Users/andrew/work/afc-work/purescript-hylograph-showcases/embedding-explorer && EE_API_PORT=3031 .venv/bin/python columns/python/output-py",
+      "description": "Embedding Explorer API (PureScript -> Python via purepy; Flask + umap-learn over GloVe). Binds 127.0.0.1 only: the page server on 3032 forwards /api to it. Takes ~30 s to open its port (it runs UMAP first). Supervised on the Mini by bosun supervise :3990 (fixtures/macmini-router/compose.yml, service embedding-explorer-api). Build: make in the repo.",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
       "id": 208,
-      "projectName": "polyglot-pythia-showcases",
-      "projectId": 78
+      "projectId": 78,
+      "projectName": "polyglot-pythia-showcases"
     },
     {
-      "port": 3032,
-      "url": "http://localhost:3032",
-      "startCommand": null,
-      "description": "Embedding Explorer frontend (Halogen + hylograph-selection, nginx static). Docker Compose service `ee-website`; not lazy-spawnable, so startCommand is null. Bring the stack up with: cd /Users/afc/work/afc-work/purescript-hylograph-showcases/polyglot-pythia-showcases && docker compose up -d ee-website",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "mbp-docker",
       "role": "ee-frontend",
+      "port": 3032,
+      "url": "http://andrews-mac-mini:3032",
+      "startCommand": "cd /Users/andrew/work/afc-work/purescript-hylograph-showcases/embedding-explorer && EE_WEB_PORT=3032 EE_API_PORT=3031 node serve.mjs",
+      "description": "Embedding Explorer page (Halogen + hylograph-selection), served by serve.mjs with /api forwarded to the API on loopback. Supervised on the Mini by bosun supervise :3990 (service embedding-explorer).",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
       "id": 209,
-      "projectName": "polyglot-pythia-showcases",
-      "projectId": 78
+      "projectId": 78,
+      "projectName": "polyglot-pythia-showcases"
     },
     {
-      "port": 3033,
-      "url": "http://localhost:3033",
-      "startCommand": null,
-      "description": "Grid Explorer API (PureScript -> Python via purepy, Flask + pandapower). Source of truth for this binary is purescript-backends/purescript-python/examples/grid-explorer, NOT polyglot-pythia-showcases/ge-server/src. Docker Compose service `ge-server`; not lazy-spawnable, so startCommand is null. Bring the stack up with: cd /Users/afc/work/afc-work/purescript-hylograph-showcases/polyglot-pythia-showcases && docker compose up -d ge-server",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "mbp-docker",
       "role": "ge-api",
+      "port": 3033,
+      "url": "http://127.0.0.1:3033",
+      "startCommand": "cd /Users/andrew/work/afc-work/purescript-hylograph-showcases/grid-explorer && GE_API_PORT=3033 .venv/bin/python columns/python/output-py",
+      "description": "Grid Explorer API (PureScript -> Python via purepy; Flask + pandapower). Binds 127.0.0.1 only: the page server on 3034 forwards /api to it. Supervised on the Mini by bosun supervise :3990 (fixtures/macmini-router/compose.yml, service grid-explorer-api). Build: make in the repo.",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
       "id": 210,
-      "projectName": "polyglot-pythia-showcases",
-      "projectId": 78
+      "projectId": 78,
+      "projectName": "polyglot-pythia-showcases"
     },
     {
-      "port": 3034,
-      "url": "http://localhost:3034",
-      "startCommand": null,
-      "description": "Grid Explorer frontend (Halogen + hylograph-simulation, nginx static). Docker Compose service `ge-website`; not lazy-spawnable, so startCommand is null. Bring the stack up with: cd /Users/afc/work/afc-work/purescript-hylograph-showcases/polyglot-pythia-showcases && docker compose up -d ge-website",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "mbp-docker",
       "role": "ge-frontend",
+      "port": 3034,
+      "url": "http://andrews-mac-mini:3034",
+      "startCommand": "cd /Users/andrew/work/afc-work/purescript-hylograph-showcases/grid-explorer && GE_WEB_PORT=3034 GE_API_PORT=3033 node serve.mjs",
+      "description": "Grid Explorer page (Halogen), served by serve.mjs with /api forwarded to the API on loopback. Supervised on the Mini by bosun supervise :3990 (service grid-explorer).",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
       "id": 211,
-      "projectName": "polyglot-pythia-showcases",
-      "projectId": 78
-    },
-    {
-      "port": 3035,
-      "url": "http://localhost:3035",
-      "startCommand": null,
-      "description": "Hypo-Punter landing page (Halogen, nginx static). Docker Compose service `landing`; not lazy-spawnable, so startCommand is null. Bring the stack up with: cd /Users/afc/work/afc-work/purescript-hylograph-showcases/polyglot-pythia-showcases && docker compose up -d landing",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "mbp-docker",
-      "role": "landing",
-      "id": 212,
-      "projectName": "polyglot-pythia-showcases",
-      "projectId": 78
+      "projectId": 78,
+      "projectName": "polyglot-pythia-showcases"
     },
     {
       "role": "api",
@@ -898,6 +885,6 @@
       "projectId": 144
     }
   ],
-  "count": 67,
+  "count": 66,
   "collisions": {}
 }
