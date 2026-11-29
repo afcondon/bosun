@@ -100,7 +100,7 @@ main = do
     [ "check", composePath, registryPath ] -> runCheck composePath registryPath
     [ "plan", composePath, registryPath ] -> runPlan composePath registryPath Nothing
     [ "plan", composePath, registryPath, snapshotPath ] -> runPlan composePath registryPath (Just snapshotPath)
-    [ "observe", composePath, registryPath ] -> runObserve composePath registryPath
+    [ "observe", composePath, registryPath ] -> runObserve targets composePath registryPath
     [ "serve", "--plan" ] -> runServePlan Nothing
     [ "serve", "--plan", registryPath ] -> runServePlan (Just registryPath)
     [ "serve", "--audit" ] -> runAudit Nothing
@@ -366,14 +366,14 @@ runStage cmds = do
 -- | the loop is `bosun observe … > snap.json && bosun plan … snap.json`. Works
 -- | off the reconciled (loose) deployment, so it does not require the rig to
 -- | validate first.
-runObserve :: String -> String -> Effect Unit
-runObserve composePath registryPath = do
+runObserve :: TargetMap -> String -> String -> Effect Unit
+runObserve targets composePath registryPath = do
   composeJson <- readYamlFile composePath
   registryJson <- readJsonFile registryPath
   let
     insts = ingestCompose composeJson <> ingestRegistry registryJson
     r = reconcile (buildAliases insts) insts
-  snapshot <- observeSnapshot r.deployment
+  snapshot <- observeSnapshot targets r.deployment
   log (encodeSnapshot snapshot)
 
 -- | The encode half of the snapshot boundary codec (inverse of `statusOf`):

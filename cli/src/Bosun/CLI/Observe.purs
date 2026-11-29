@@ -1,6 +1,6 @@
 -- | The observation edge (DESIGN §4, PRINCIPLES.md — Phase 5/6).
 -- |
--- | `observe :: Maybe Host -> Probe -> Effect Status` is the first genuinely
+-- | `observe :: TargetMap -> Maybe Host -> Probe -> Effect Status` is the first genuinely
 -- | effectful edge beyond the file read: a *synchronous* probe of running
 -- | reality (the no-Aff seam holds — straight-line `execSync`, no callbacks).
 -- | It is read-only; nothing here mutates the rig.
@@ -53,13 +53,13 @@ foreign import probeSocketImpl :: EffectFn1 String Boolean
 -- host command line → did it exit 0? (the only "whoever started it" reading)
 foreign import probeExecImpl :: EffectFn1 String Boolean
 
-observe :: Maybe Host -> Probe -> Effect Status
-observe mh = case _ of
+observe :: TargetMap -> Maybe Host -> Probe -> Effect Status
+observe targets mh = case _ of
   HttpGet g -> do
-    code <- runEffectFn3 probeHttpImpl (hostAddr mh) (unPort g.port) g.path
+    code <- runEffectFn3 probeHttpImpl (hostAddr targets mh) (unPort g.port) g.path
     pure (httpStatus g.expectStatus code)
   TcpConnect p -> do
-    ok <- runEffectFn2 probeTcpImpl (hostAddr mh) (unPort p)
+    ok <- runEffectFn2 probeTcpImpl (hostAddr targets mh) (unPort p)
     pure (if ok then Running else Down)
   SocketReady path -> do
     ok <- runEffectFn1 probeSocketImpl (unAbsPath path)
@@ -77,27 +77,27 @@ observe mh = case _ of
   ProcessAlive -> pure (Unknown (ProbeUnreachable "process probe needs the service context"))
   _ -> pure (Unknown (ProbeUnreachable "probe kind not observable yet"))
 
-observeSnapshot :: Deployment -> Effect Snapshot
-observeSnapshot dep = do
+observeSnapshot :: TargetMap -> Deployment -> Effect Snapshot
+observeSnapshot targets dep = do
   entries <- traverse probeOne (deploymentServices dep)
   pure (Map.fromFoldable entries)
   where
   probeOne :: LooseService -> Effect (Tuple ServiceId Status)
-  probeOne s = Tuple s.id <$> observeService s
+  probeOne s = Tuple s.id <$> observeService targets s
 
 -- | The supervisor's reading: for every service, BOTH its readiness probe and
 -- | whether the process GROUP `apply` launched is still alive (`pidPath s.id`).
 -- | The pgid signal is what lets `Bosun.Supervisor.refine` tell "launched, still
 -- | booting" (group alive, port not yet bound ⇒ `Starting`) from "actually down"
 -- | (group gone) — the relaunch-storm fix. Closes observe → refine → plan.
-observeSupSnapshot :: Deployment -> Effect (Map ServiceId Observation)
-observeSupSnapshot dep = do
+observeSupSnapshot :: TargetMap -> Deployment -> Effect (Map ServiceId Observation)
+observeSupSnapshot targets dep = do
   entries <- traverse probeOne (deploymentServices dep)
   pure (Map.fromFoldable entries)
   where
   probeOne :: LooseService -> Effect (Tuple ServiceId Observation)
   probeOne s = do
-    ready <- observeService s
+    ready <- observeService targets s
     groupAlive <- runEffectFn1 probePgidAliveImpl (pidPath s.id)
     pure (Tuple s.id { ready, groupAlive })
 
@@ -106,12 +106,12 @@ observeSupSnapshot dep = do
 -- for a UDP/socket/no-network daemon (es9/link/fh2) a TCP probe would mis-read,
 -- and the supervisor's keep-alive signal for them. Everything else delegates to
 -- the host/network `observe`.
-observeService :: LooseService -> Effect Status
-observeService s = case effectiveProbe s of
+observeService :: TargetMap -> LooseService -> Effect Status
+observeService targets s = case effectiveProbe s of
   ProcessAlive -> do
     alive <- runEffectFn1 probePgidAliveImpl (pidPath s.id)
     pure (if alive then Running else Down)
-  p -> observe s.host p
+  p -> observe targets s.host p
 
 -- A service with no declared readiness probe but a listening port is observable
 -- by the port itself: a successful TCP connect is the implicit liveness signal.
@@ -135,15 +135,24 @@ execLine argv = joinWith " " case A.uncons argv of
   Just { head, tail } | head == "CMD" || head == "CMD-SHELL" -> tail
   _ -> argv
 
--- The probing machine is the mbp, so `mbp` services are reached on localhost
--- and `macmini` services over the tailnet. Other hosts are a best-effort
--- passthrough.
-hostAddr :: Maybe Host -> String
-hostAddr mh = case map unHost mh of
-  Just "mbp" -> "localhost"
-  Just "macmini" -> "andrews-mac-mini"
-  Just other -> other
+-- Where to dial a service's host: the address its target gives. On the MBP
+-- the defaults say `mbp` is localhost and `macmini` is its tailnet name; on
+-- the Mini, `fixtures/macmini-router/targets.json` says `macmini` is localhost.
+--
+-- This used to be a table written from the MBP's point of view ("the probing
+-- machine is the mbp"), which the Mini's supervisor inherited: it dialled its
+-- own services at `andrews-mac-mini`, the tailnet interface. Every service
+-- there bound 0.0.0.0, so nobody saw it, until one bound 127.0.0.1 (the
+-- Pythia example APIs, 2026-11-29) and was read as never ready and relaunched
+-- on a backoff for as long as it ran.
+--
+-- A host with no target is dialled by its own name, as before.
+hostAddr :: TargetMap -> Maybe Host -> String
+hostAddr targets = case _ of
   Nothing -> "localhost"
+  Just h -> case Map.lookup h targets of
+    Just target -> target.address
+    Nothing -> unHost h
 
 httpStatus :: Int -> String -> Status
 httpStatus expect code

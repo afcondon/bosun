@@ -370,7 +370,7 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
     -- is exactly the `when up (...)` that used to live at the end of `tick`.
     refreshObserved = do
       dep <- Ref.read depRef
-      obs <- observeSupSnapshot dep
+      obs <- observeSupSnapshot targets dep
       now <- nowMs
       prev <- Ref.read supRef
       let refined = refine (policiesFor dep) now prev obs
