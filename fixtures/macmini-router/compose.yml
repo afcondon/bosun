@@ -140,3 +140,70 @@ services:
         command: /Applications/calibre.app/Contents/MacOS/calibre-server --listen-on 0.0.0.0 --port 3046 --disable-use-bonjour --enable-local-write /Users/andrew/Books/reading-library
       expose:
         - host: 3046
+
+  # ── Pythia's two examples (added 2026-11-29) ────────────────────────────
+  # Each app is its own repository under purescript-hylograph-showcases/, built
+  # from source by `make` there (PureScript → Python with purepy; the page with
+  # spago). Bosun only runs what that left: a pinned virtualenv's python on the
+  # compiled output, and a zero-dependency node server for the page.
+  #
+  # Per app, two processes. The API binds 127.0.0.1 and nothing off the machine
+  # reaches it; the page server binds 0.0.0.0, serves the bundle and forwards
+  # /api to the API, so the browser sees one origin. Ports come from the
+  # environment and are literal in the command (rule 1); both exit 0 on SIGTERM
+  # and hold nothing but a socket (rule 5).
+  #
+  # Before these the two apps ran only under docker compose behind an OpenResty
+  # edge, with rows 208–212 in the registry marked `mbp-docker` and no start
+  # command: nobody could show them without standing them up by hand.
+  # Brief: docs/kb/plans/pythia-examples-on-the-mini-brief.md.
+
+  grid-explorer-api:
+    x-bosun:
+      host: macmini
+      # Flask over pandapower, served by waitress. The port answers once the
+      # routes are registered; the first solve loads the IEEE case (~1 s).
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/purescript-hylograph-showcases/grid-explorer
+        command: GE_API_PORT=3033 .venv/bin/python columns/python/output-py
+      expose:
+        - host: 3033
+
+  grid-explorer:
+    depends_on:
+      - grid-explorer-api
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/purescript-hylograph-showcases/grid-explorer
+        command: GE_WEB_PORT=3034 GE_API_PORT=3033 node serve.mjs
+      expose:
+        - host: 3034
+
+  embedding-explorer-api:
+    x-bosun:
+      host: macmini
+      # SLOW TO START, ON PURPOSE: it loads the GloVe vectors and runs UMAP
+      # before it binds (about 30 s; numba compiles on the way), then serves
+      # that one answer. So TCP readiness here does mean "can answer", as with
+      # marginalia-whisper.
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/purescript-hylograph-showcases/embedding-explorer
+        command: EE_API_PORT=3031 .venv/bin/python columns/python/output-py
+      expose:
+        - host: 3031
+
+  embedding-explorer:
+    depends_on:
+      - embedding-explorer-api
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/purescript-hylograph-showcases/embedding-explorer
+        command: EE_WEB_PORT=3032 EE_API_PORT=3031 node serve.mjs
+      expose:
+        - host: 3032
