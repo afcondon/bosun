@@ -207,3 +207,38 @@ services:
         command: EE_WEB_PORT=3032 EE_API_PORT=3031 node serve.mjs
       expose:
         - host: 3032
+
+  # ── Brunel and the portfolio tool's page (added 2026-12-08) ─────────────
+  # Brunel's Portfolio tab mounts the portfolio tool's components and reads
+  # them through its own server from `portfolio serve`
+  # (docs/kb/architecture/infrastructure-tools-contract.md, exhibit 2). Both
+  # run what is checked out and built in their repositories: Bosun builds
+  # nothing. Ports are literal in the commands (rule 1); both are plain node
+  # HTTP servers holding nothing but a socket (rule 5).
+
+  portfolio:
+    x-bosun:
+      host: macmini
+      # Reads snapshots from ~/.cache/purescript-portfolio and the portfolio
+      # file under ~/work; observes nothing itself (a snapshot is only as
+      # new as the last `portfolio observe`). Binds 127.0.0.1 and allows no
+      # other origin: nothing off the machine reaches it but through Brunel.
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/purescript-portfolio
+        command: node bin/portfolio.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio
+      expose:
+        - host: 3038
+
+  brunel:
+    x-bosun:
+      host: macmini
+      # No depends_on: without `portfolio` only its Portfolio tab is empty,
+      # and it says so in words. Its server rewrites public/data/*.json in
+      # the checkout as it ingests, so that checkout shows those as modified.
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/ShapedSteer/minard-for-nix
+        command: PORT=3082 PORTFOLIO_URL=http://127.0.0.1:3038 node server/run.js
+      expose:
+        - host: 3082

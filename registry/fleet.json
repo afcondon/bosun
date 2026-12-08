@@ -883,8 +883,34 @@
       "id": 215,
       "projectName": "Producing With Your Feet",
       "projectId": 144
+    },
+    {
+      "role": "frontend",
+      "port": 3082,
+      "url": "http://andrews-mac-mini:3082",
+      "startCommand": "cd /Users/andrew/work/afc-work/ShapedSteer/minard-for-nix && PORT=3082 PORTFOLIO_URL=http://127.0.0.1:3038 node server/run.js",
+      "description": "Brunel on the Mini (page and its server). Supervised by the Mini root group (fixtures/macmini-router/compose.yml, service brunel) on bosun supervise :3990.",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
+      "id": 216,
+      "projectName": "Brunel",
+      "projectId": 277
+    },
+    {
+      "role": "api",
+      "port": 3038,
+      "url": "http://127.0.0.1:3038",
+      "startCommand": "cd /Users/andrew/work/afc-work/purescript-portfolio && node bin/portfolio.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio",
+      "description": "portfolio serve on the Mini: the inventory and the tool own page, bound to 127.0.0.1 and read by Brunel Portfolio tab. Supervised by the Mini root group (fixtures/macmini-router/compose.yml, service portfolio) on bosun supervise :3990.",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
+      "id": 217,
+      "projectName": "PureScript portfolio: what exists where, and what is owed",
+      "projectId": 338
     }
   ],
-  "count": 66,
+  "count": 68,
   "collisions": {}
 }
