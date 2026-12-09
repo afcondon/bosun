@@ -909,8 +909,34 @@
       "id": 217,
       "projectName": "PureScript portfolio: what exists where, and what is owed",
       "projectId": 338
+    },
+    {
+      "role": "api",
+      "port": 3027,
+      "url": "http://andrews-mac-mini:3027",
+      "startCommand": null,
+      "description": "Marginalia 2 API (HTTPurple/DuckDB) — reserved; serves from Phase 2. Checkout ~/work/afc-work/marginalia.",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
+      "id": 218,
+      "projectName": "Marginalia (Project Tracker)",
+      "projectId": 121
+    },
+    {
+      "role": "frontend",
+      "port": 3035,
+      "url": "http://andrews-mac-mini:3035",
+      "startCommand": null,
+      "description": "Marginalia 2 frontend (Halogen) — reserved; serves from Phase 3. Checkout ~/work/afc-work/marginalia.",
+      "host": "macmini",
+      "tailscaleName": "andrews-mac-mini",
+      "environment": "native",
+      "id": 219,
+      "projectName": "Marginalia (Project Tracker)",
+      "projectId": 121
     }
   ],
-  "count": 68,
+  "count": 70,
   "collisions": {}
 }
