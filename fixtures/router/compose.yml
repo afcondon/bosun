@@ -92,7 +92,7 @@ services:
         # ON THE BEAM since 2026-11-17, the last group supervisor to move. To go
         # back, replace `beam/bosun` with `node cli/run.js` and POST
         # :3990/control/reload.
-        command: beam/bosun supervise --port 3993 ${BOSUN_ROOT}/fixtures/brunel/compose.yml ${BOSUN_ROOT}/fixtures/brunel/registry.json
+        command: beam/bosun supervise --port 3993 --held ${BOSUN_ROOT}/fixtures/brunel/compose.yml ${BOSUN_ROOT}/fixtures/brunel/registry.json
         # Hosted inside the root's own VM since 2026-12 (D-B2): the BEAM root
         # runs this group itself and `command` is what node, or a root that
         # cannot host, would run. To go back to a VM of its own, delete
@@ -100,6 +100,9 @@ services:
         group:
           compose: ${BOSUN_ROOT}/fixtures/brunel/compose.yml
           registry: ${BOSUN_ROOT}/fixtures/brunel/registry.json
+          # Boots held down (2026-12-09, AC): a root restart or a reboot leaves
+          # the group resident and lowered; raise it from the Chair.
+          held: true
       expose:
         - host: 3993
 
@@ -120,12 +123,13 @@ services:
         # with `node cli/run.js` and POST :3990/control/reload. Either way the
         # new supervisor reaps and relaunches all thirteen services, and
         # Architeuthis's session-only state (record buffers, marks) goes.
-        command: beam/bosun supervise --port 3994 ${BOSUN_ROOT}/fixtures/atlantis/compose.yml ${BOSUN_ROOT}/fixtures/atlantis/registry.json
+        command: beam/bosun supervise --port 3994 --held ${BOSUN_ROOT}/fixtures/atlantis/compose.yml ${BOSUN_ROOT}/fixtures/atlantis/registry.json
         # NOT YET hosted in the root's VM (D-B2), unlike Brunel and Minard:
         # Atlantis moves last, on Andrew's word. To host it, add
         #   group:
         #     compose: ${BOSUN_ROOT}/fixtures/atlantis/compose.yml
         #     registry: ${BOSUN_ROOT}/fixtures/atlantis/registry.json
+        #     held: true
         # and POST :3990/control/reload, which relaunches the rig once.
       expose:
         - host: 3994
@@ -142,7 +146,7 @@ services:
         # ON THE BEAM since 2026-11-11, as the first real trial of beam/bosun
         # (docs/kb/plans/conformance-and-subsidiarity.md, step 3). To go back,
         # replace `beam/bosun` with `node cli/run.js` and POST :3990/control/reload.
-        command: beam/bosun supervise --port 3992 ${BOSUN_ROOT}/fixtures/minard/compose.yml ${BOSUN_ROOT}/fixtures/minard/registry.json
+        command: beam/bosun supervise --port 3992 --held ${BOSUN_ROOT}/fixtures/minard/compose.yml ${BOSUN_ROOT}/fixtures/minard/registry.json
         # Hosted inside the root's own VM since 2026-12 (D-B2): the BEAM root
         # runs this group itself and `command` is what node, or a root that
         # cannot host, would run. To go back to a VM of its own, delete
@@ -150,5 +154,8 @@ services:
         group:
           compose: ${BOSUN_ROOT}/fixtures/minard/compose.yml
           registry: ${BOSUN_ROOT}/fixtures/minard/registry.json
+          # Boots held down (2026-12-09, AC): a root restart or a reboot leaves
+          # the group resident and lowered; raise it from the Chair.
+          held: true
       expose:
         - host: 3992
