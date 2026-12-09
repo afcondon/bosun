@@ -39,18 +39,10 @@ services:
       expose:
         - host: 8090
 
-  marginalia-whisper:
-    x-bosun:
-      host: macmini
-      # Moved from launchd (net.hylograph.marginalia.whisper, now disabled)
-      # 2026-09-26. whisper-server.py loads the model BEFORE it binds :3200, so TCP
-      # readiness really does mean "can transcribe" (rule 4 holds as written).
-      # The venv's python is called directly instead of sourcing activate.
-      process:
-        cwd: /Users/andrew/work/marginalia-demo/project-tracker
-        command: tools/whisper-venv/bin/python3 tools/whisper-server.py --port 3200
-      expose:
-        - host: 3200
+  # marginalia-whisper (:3200) left with the switch to Marginalia 2
+  # (2026-12): its only caller was Marginalia 1's capture page, which went
+  # dark. It comes back as a shared service started on demand under
+  # `bosun serve` (docs kb/plans/marginalia-2.md, Phase 9).
 
   marginalia-api:
     x-bosun:
@@ -180,8 +172,7 @@ services:
       host: macmini
       # SLOW TO START, ON PURPOSE: it loads the GloVe vectors and runs UMAP
       # before it binds (about 30 s; numba compiles on the way), then serves
-      # that one answer. So TCP readiness here does mean "can answer", as with
-      # marginalia-whisper.
+      # that one answer. So TCP readiness here does mean "can answer".
       probe: tcp
       process:
         cwd: /Users/andrew/work/afc-work/purescript-hylograph-showcases/embedding-explorer
