@@ -650,19 +650,6 @@
       "projectId": 227
     },
     {
-      "role": "supervise-brunel",
-      "port": 3993,
-      "url": "http://localhost:3993",
-      "startCommand": null,
-      "description": "bosun supervise daemon for the brunel group (fixtures/brunel/compose.yml); /state and /control. Documentation row, not routed.",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "native",
-      "id": 198,
-      "projectName": "Bosun",
-      "projectId": 227
-    },
-    {
       "role": "supervise-atlantis",
       "port": 3994,
       "url": "http://localhost:3994",
@@ -875,7 +862,7 @@
       "port": 3082,
       "url": "http://localhost:3082",
       "startCommand": "",
-      "description": "Brunel, on every machine (locality every-machine): each machine runs its own copy at :3082, supervised by its own Bosun (the Mini: macmini-router, service brunel; the MBP: the brunel group). Reach another machine's copy by its name, e.g. andrews-mac-mini:3082. startCommand is empty because a supervisor runs it, and the command differs per machine.",
+      "description": "Brunel, on every machine (locality every-machine): each machine runs its own copy at :3082 as a plain service in its own Bosun root group (service brunel in fixtures/router/compose.yml on the MBP, fixtures/macmini-router/compose.yml on the Mini). Reach another machine's copy by its name, e.g. andrews-mac-mini:3082. startCommand is empty because a supervisor runs it, and the command differs per machine.",
       "environment": "native",
       "id": 216,
       "projectName": "Brunel",
@@ -922,6 +909,6 @@
       "projectId": 121
     }
   ],
-  "count": 69,
+  "count": 68,
   "collisions": {}
 }

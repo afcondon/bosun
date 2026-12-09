@@ -71,40 +71,27 @@ services:
       expose:
         - host: 3020
 
-  # The supervisor-of-supervisors edge (2026-07-21). This launchd-rooted
-  # group is the ONE host bootstrap; making it supervise OTHER groups'
-  # supervisors keeps the whole tree alive off a single hook — the portable
-  # answer to "no per-service launchd". First sub-group: Brunel (the
-  # operations-cartography stratum, minard-for-nix its first member). A
-  # supervised process that is itself a `bosun supervise` — the same
-  # dogfooding as bosun-serve above. Extend with atlantis-/polyglot-
-  # supervisor members to give those groups reboot-persistence too.
-  brunel-supervisor:
+  # Brunel, the operations surface: a plain service in the root group, the
+  # same shape on every machine (2026-12-09, AC: "the same approach unless
+  # there's a very good reason to have different configs"). Registry row 216
+  # says every-machine; the Mini's is fixtures/macmini-router/compose.yml,
+  # service brunel. Until 2026-12-09 it was minard-for-nix inside a Brunel
+  # group of its own (brunel-supervisor, :3993, fixtures/brunel/), retired
+  # in favour of this one shape. Its server rewrites public/data/*.json in
+  # the checkout as it ingests, so that checkout shows those as modified.
+  brunel:
     x-bosun:
       host: mbp
-      # NO probe: process — TCP readiness on the exposed :3993 below. Under the
-      # pgid probe this layered rather than replaced: a relaunched supervisor
-      # whose :3993 is already held does NOT exit (unlike serve/chair-server), so
-      # the stale-pgid relaunch left a second, permanently blind supervisor
-      # double-owning the group. A port probe reads the incumbent as up.
+      # No PORTFOLIO_URL: the MBP runs no `portfolio serve` of its own, and
+      # :3038 here is `bosun serve` redirecting to the Mini, so the Portfolio
+      # tab is empty and says so. Whether the MBP gains a portfolio service
+      # (row 217 every-machine) is open for Andrew.
+      probe: tcp
       process:
-        cwd: ${BOSUN_ROOT}
-        # ON THE BEAM since 2026-11-17, the last group supervisor to move. To go
-        # back, replace `beam/bosun` with `node cli/run.js` and POST
-        # :3990/control/reload.
-        command: beam/bosun supervise --port 3993 --held ${BOSUN_ROOT}/fixtures/brunel/compose.yml ${BOSUN_ROOT}/fixtures/brunel/registry.json
-        # Hosted inside the root's own VM since 2026-12 (D-B2): the BEAM root
-        # runs this group itself and `command` is what node, or a root that
-        # cannot host, would run. To go back to a VM of its own, delete
-        # `group` and POST :3990/control/reload.
-        group:
-          compose: ${BOSUN_ROOT}/fixtures/brunel/compose.yml
-          registry: ${BOSUN_ROOT}/fixtures/brunel/registry.json
-          # Boots held down (2026-12-09, AC): a root restart or a reboot leaves
-          # the group resident and lowered; raise it from the Chair.
-          held: true
+        cwd: /Users/afc/work/afc-work/ShapedSteer/minard-for-nix
+        command: PORT=3082 node server/run.js
       expose:
-        - host: 3993
+        - host: 3082
 
   # The live-coding rig, folded under the single root (2026-07-21). Was a
   # standalone ad-hoc `bosun supervise --port 3994`; now the launchd root
@@ -115,7 +102,8 @@ services:
     x-bosun:
       host: mbp
       # NO probe: process — TCP readiness on the exposed :3994 below (same
-      # layering failure as brunel-supervisor above).
+      # layering failure the old brunel-supervisor had: a relaunched supervisor
+      # whose port is already held does not exit, so a pgid probe left two).
       process:
         cwd: ${BOSUN_ROOT}
         # ON THE BEAM since 2026-11-16, after Minard (11 Nov) and the Mini's root
@@ -124,7 +112,7 @@ services:
         # new supervisor reaps and relaunches all thirteen services, and
         # Architeuthis's session-only state (record buffers, marks) goes.
         command: beam/bosun supervise --port 3994 --held ${BOSUN_ROOT}/fixtures/atlantis/compose.yml ${BOSUN_ROOT}/fixtures/atlantis/registry.json
-        # NOT YET hosted in the root's VM (D-B2), unlike Brunel and Minard:
+        # NOT YET hosted in the root's VM (D-B2), unlike Minard:
         # Atlantis moves last, on Andrew's word. To host it, add
         #   group:
         #     compose: ${BOSUN_ROOT}/fixtures/atlantis/compose.yml
