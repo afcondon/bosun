@@ -150,6 +150,11 @@ wait_for 90 all_up && pass "all three supervisors and both services up" || fail 
 vm="$(supervisors)"
 [ "$(count $vm)" = 1 ] && pass "one VM hosts the root and all three groups (pid $vm)" || fail "expected one supervisor process, found: $vm"
 [ "$(state 18813 | field "d['phase']")" = held ] && pass "gamma answers, held" || fail "gamma is not held"
+# The supervisors step 1 launched as processes were reaped when the groups
+# moved into the VM; their records go with them, or a later stop would
+# signal whatever group inherits the number (the MBP, 2026-12-09).
+left="$(ls /tmp/bosun-apply-grp-{alpha,beta,gamma}-supervisor.pid 2>/dev/null)"
+[ -z "$left" ] && pass "the reaped supervisors' pidfiles are gone" || fail "pidfiles left behind: $left"
 
 echo "3. the root's view of the supervisors it hosts"
 verdicts="$(state 18810 | field "sorted((k, v['verdict'], v.get('pids')) for k, v in d['holders'].items())")"
@@ -187,6 +192,11 @@ if nc -z 127.0.0.1 18811 2>/dev/null || nc -z 127.0.0.1 18812 2>/dev/null || nc 
 else pass "the root's down dropped all three groups"; fi
 [ "$(state 18810 | field "d['desired']")" = down ] && [ "$(supervisors)" = "$vm" ] && pass "the root is still up, and down" || fail "the root did not survive its own down"
 if nc -z 127.0.0.1 18801 2>/dev/null || nc -z 127.0.0.1 18802 2>/dev/null; then fail "a service survived"; else pass "no service left running"; fi
+left="$(ls /tmp/bosun-apply-grp-{alpha,beta}-svc.pid 2>/dev/null)"
+[ -z "$left" ] && pass "the stopped services' pidfiles are gone" || fail "pidfiles left behind: $left"
+drops="$(grep -c 'dropped the group hosted in this VM' "$WORK/root.log")"
+[ "$drops" = 3 ] && pass "the log says each group was dropped (3)" || fail "the log names $drops hosted drops, expected 3"
+grep -q 'supervisor — stopped: signalled' "$WORK/root.log" && fail "the log says a hosted group was signalled" || pass "no hosted drop is reported as a signal"
 
 [ "$FAILED" = 0 ] && echo "groups acceptance: ALL PASS" || { echo "groups acceptance: FAILED"; echo "--- root.log"; tail -40 "$WORK/root.log" | cut -c1-300; }
 exit "$FAILED"

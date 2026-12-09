@@ -15,7 +15,7 @@ module Test.Bosun.SubstrateSpec where
 import Prelude
 
 import Bosun.Atoms (ServiceId, mkServiceId)
-import Bosun.Report (renderTeardown, renderTeardownSummary)
+import Bosun.Report (renderHostedDrop, renderTeardown, renderTeardownSummary)
 import Bosun.Substrate (TeardownVerdict(..), allTeardownVerdicts, daemonize, OS(..), pidLease, pidStop, readTeardown, teardownSettled, teardownTag)
 import Data.Array as A
 import Data.String (Pattern(..))
@@ -126,6 +126,28 @@ spec = describe "Bosun.Substrate (teardown)" do
     -- no information and the printed token does.
     it "carries no `|| true` — the verdict is the report, not the exit code" $
       String.contains (Pattern "|| true") (pidStop (sid "a")) `shouldEqual` false
+
+    -- A record left once its group is gone names a number the kernel may give
+    -- to an unrelated group, which the next stop would signal. Three branches
+    -- find the group gone (AlreadyGone twice, Reaped, Killed): each deletes it.
+    it "deletes the pidfile in every branch that finds the group gone" $
+      A.length (String.split (Pattern "rm -f /tmp/bosun-apply-a.pid; ") (pidStop (sid "a")))
+        `shouldEqual` 5
+
+  describe "renderHostedDrop" do
+
+    -- The drop of a hosted group signals nothing, so it must not say it did
+    -- (the MBP's reload log, 2026-12-09); and no record of a process
+    -- generation is the usual case there, never "NOT STOPPED".
+    it "says the group was dropped, and NoRecord is not a failure" $
+      [ String.contains (Pattern "signalled") (renderHostedDrop (sid "g") NoRecord)
+      , String.contains (Pattern "NOT STOPPED") (renderHostedDrop (sid "g") NoRecord)
+      , String.contains (Pattern "dropped the group hosted in this VM") (renderHostedDrop (sid "g") NoRecord)
+      ] `shouldEqual` [ false, false, true ]
+
+    it "says what the pidfile stop found when there was a record" $
+      String.contains (Pattern (renderTeardown (sid "g") AlreadyGone)) (renderHostedDrop (sid "g") AlreadyGone)
+        `shouldEqual` true
 
   describe "daemonize" do
 

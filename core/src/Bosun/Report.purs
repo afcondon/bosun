@@ -24,6 +24,7 @@ module Bosun.Report
   , renderDrift
   , renderDriftKind
   , renderAddressMiss
+  , renderHostedDrop
   , renderTeardown
   , renderTeardownSummary
   ) where
@@ -457,6 +458,18 @@ renderTeardown sid = case _ of
     unServiceId sid <> " — UNKNOWN: the stop command reported nothing. The shell running it never "
       <> "got that far (an ssh that would not connect, a host that is down), so nothing at all is "
       <> "known about whether the service is still up. Re-run the teardown once the host answers."
+
+-- | The stop of a service whose group was hosted in this VM. The group is
+-- | dropped in the VM, which signals nothing, and the pidfile stop runs as
+-- | well, for a generation an earlier build launched as a process. That
+-- | stop's own verdict is said beside the drop: `NoRecord`, the usual case,
+-- | only means there was no such generation, and any other verdict says what
+-- | it found and did.
+renderHostedDrop :: ServiceId -> TeardownVerdict -> String
+renderHostedDrop sid plain =
+  unServiceId sid <> " — stopped: dropped the group hosted in this VM. " <> case plain of
+    NoRecord -> "No process generation was recorded for it."
+    v -> "Its recorded process generation: " <> renderTeardown sid v
 
 -- | The one-line roll-up for `/control/down`'s reply and the end of a `bosun
 -- | down`. Leads with the count that stopped ONLY when everything did; the

@@ -45,7 +45,7 @@ import Bosun.Protocol.State (StateDoc, printState)
 import Bosun.Executor (Executor(..))
 import Bosun.Plan (Change(..), Plan, Status(..), plan, planSteps)
 import Bosun.Reconcile (buildAliases, reconcile)
-import Bosun.Report (renderAddressMiss, renderCommand, renderReport, renderTeardown, renderTeardownSummary)
+import Bosun.Report (renderAddressMiss, renderCommand, renderHostedDrop, renderReport, renderTeardown, renderTeardownSummary)
 import Bosun.ResidentAccess (Audience(..))
 import Bosun.Serve (controlPort)
 import Bosun.Service (Deployment, LooseService, ValidatedDeployment, deploymentServices, unServiceRef, unValidatedDeployment)
@@ -283,9 +283,13 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       DropGroup dropping | hostsGroups -> do
         dropped <- dropGroup (groupOfComposePath dropping.group.compose)
         res <- execLine (renderCommand dropping.otherwise)
-        let v = if dropped then Reaped else readTeardown { ran: res.ok, output: res.message }
-        log ("  " <> (if teardownSettled v then "✓" else "✗") <> " " <> renderTeardown sc.service v)
-        pure (Just (Tuple sc.service v))
+        let plain = readTeardown { ran: res.ok, output: res.message }
+        if dropped then do
+          log ("  ✓ " <> renderHostedDrop sc.service plain)
+          pure (Just (Tuple sc.service Reaped))
+        else do
+          log ("  " <> (if teardownSettled plain then "✓" else "✗") <> " " <> renderTeardown sc.service plain)
+          pure (Just (Tuple sc.service plain))
       command -> do
         let line = renderCommand command
         res <- execLine line

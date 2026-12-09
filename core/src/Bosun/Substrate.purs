@@ -396,6 +396,9 @@ readTeardown ev
 -- |      once more: gone ⇒ `Reaped`.
 -- |   5. still alive ⇒ KILL, poll again: gone ⇒ `Killed`, alive ⇒ `Survived`.
 -- |
+-- | Whenever the group is gone (`AlreadyGone`, `Reaped`, `Killed`) the pidfile
+-- | is deleted with it.
+-- |
 -- | CONTAINS NO SINGLE QUOTES, and must not grow any: `Report.renderCommand`
 -- | wraps a remote command as `ssh dest '<inner>'`, so one apostrophe in here
 -- | would close that quote and hand the rest of the script to the local shell.
@@ -403,17 +406,23 @@ pidStop :: ServiceId -> String
 pidStop sid =
   recordedGroup sid
     <> "if [ -z \"$p\" ]; then " <> say NoRecord
-    <> "elif ! " <> groupAlive <> "; then " <> say AlreadyGone
+    <> "elif ! " <> groupAlive <> "; then " <> gone AlreadyGone
     <> "elif ! kill -- -\"$p\" 2>/dev/null; then "
     <> "if " <> groupAlive <> "; then " <> say Refused
-    <> "else " <> say AlreadyGone <> "fi; "
+    <> "else " <> gone AlreadyGone <> "fi; "
     <> "else " <> awaitGone releaseMaxPolls
-    <> "if ! " <> groupAlive <> "; then " <> say Reaped
+    <> "if ! " <> groupAlive <> "; then " <> gone Reaped
     <> "else kill -KILL -- -\"$p\" 2>/dev/null; " <> awaitGone killMaxPolls
     <> "if " <> groupAlive <> "; then " <> say Survived
-    <> "else " <> say Killed <> "fi; fi; fi"
+    <> "else " <> gone Killed <> "fi; fi; fi"
   where
   say v = "echo " <> teardownPrefix <> teardownTag v <> "; "
+  -- The group is gone, so its record goes too. Left behind, a pidfile names
+  -- a number the kernel may give to an unrelated group, and the next stop or
+  -- reap of this service would signal that group (found on the MBP,
+  -- 2026-12-09: a hosted group's stale record survived its move into the
+  -- VM). `Refused` and `Survived` keep the record: the group is still there.
+  gone v = "rm -f " <> pidPath sid <> "; " <> say v
 
 -- | Where a launched Process's process-group id is recorded; `Stop`/`Restart`
 -- | and the supervisor's liveness probe read it. (Path only — OS-independent.)
