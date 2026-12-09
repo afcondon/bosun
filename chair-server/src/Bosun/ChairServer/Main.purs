@@ -316,10 +316,12 @@ handleCreateServer pid bodyStr = case jsonParser bodyStr of
     case Tuple fleetResult projectResult of
       Tuple (Left e) _ -> badRequest' jsonCors ("fleet.json read failed: " <> message e)
       Tuple _ (Left e) -> badRequest' jsonCors ("marginalia project " <> show pid <> " lookup failed: " <> message e)
+      Tuple _ (Right project) | Nothing <- marginaliaProjectName project ->
+        badRequest' jsonCors ("marginalia's answer for project " <> show pid <> " has no project.name")
       Tuple (Right fleet) (Right project) ->
         let
           newId = nextServerId fleet
-          row = buildServerRow newId pid project bodyJson
+          row = buildServerRow newId pid (fromMaybe jsonNull (marginaliaProjectName project)) bodyJson
           fleet' = appendServer row fleet
         in do
           writeResult <- attempt (liftEffect (writeFleet fleet'))
@@ -693,12 +695,17 @@ replaceServerRow old body =
   in
     J.fromObject (foldl keep (fromMaybe FO.empty (J.toObject body)) ownedFields)
 
+-- | The project's name in Marginalia 2's detail, `{ project: { name } }`.
+-- | Nothing when the answer has no name, which is refused, never stored as
+-- | a null.
+marginaliaProjectName :: Json -> Maybe Json
+marginaliaProjectName detail =
+  J.toObject detail >>= FO.lookup "project" >>= J.toObject >>= FO.lookup "name"
+
 buildServerRow :: Int -> Int -> Json -> Json -> Json
-buildServerRow newId pid project body =
+buildServerRow newId pid projectName body =
   let
     bodyObj = fromMaybe FO.empty (J.toObject body)
-    projectObj = fromMaybe FO.empty (J.toObject project)
-    projectName = fromMaybe jsonNull (FO.lookup "name" projectObj)
     -- Start with the body (preserves arbitrary extra fields), then overwrite
     -- the server-assigned + denormalised fields.
     withAssigned = FO.insert "id" (J.fromNumber (Int.toNumber newId)) bodyObj
