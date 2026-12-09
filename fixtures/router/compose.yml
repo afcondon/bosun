@@ -82,16 +82,32 @@ services:
   brunel:
     x-bosun:
       host: mbp
-      # No PORTFOLIO_URL: the MBP runs no `portfolio serve` of its own, and
-      # :3038 here is `bosun serve` redirecting to the Mini, so the Portfolio
-      # tab is empty and says so. Whether the MBP gains a portfolio service
-      # (row 217 every-machine) is open for Andrew.
+      # No depends_on: without `portfolio` only its Portfolio tab is empty,
+      # and it says so in words.
       probe: tcp
       process:
         cwd: /Users/afc/work/afc-work/ShapedSteer/minard-for-nix
-        command: PORT=3082 node server/run.js
+        command: PORT=3082 PORTFOLIO_URL=http://127.0.0.1:3038 node server/run.js
       expose:
         - host: 3082
+
+  # The portfolio tool's page, read by Brunel's Portfolio tab: the same
+  # service as the Mini's (registry row 217, every-machine; 2026-12-09, AC).
+  # Reads snapshots from ~/.cache/purescript-portfolio and the portfolio file
+  # under ~/work; observes nothing itself (a snapshot is only as new as the
+  # last `portfolio observe`). Binds 127.0.0.1. Its page looks for the
+  # executor's door (`portfolio-run --serve`, run by hand, never supervised)
+  # one port above, on :3039, which on this machine is Helm's hub in the
+  # Atlantis group.
+  portfolio:
+    x-bosun:
+      host: mbp
+      probe: tcp
+      process:
+        cwd: /Users/afc/work/afc-work/purescript-portfolio
+        command: node bin/portfolio.mjs serve --port 3038 --portfolio /Users/afc/work/afc-work/docs/afc-work.portfolio
+      expose:
+        - host: 3038
 
   # The live-coding rig, folded under the single root (2026-07-21). Was a
   # standalone ad-hoc `bosun supervise --port 3994`; now the launchd root

@@ -873,14 +873,13 @@
       "role": "api",
       "port": 3038,
       "url": "http://127.0.0.1:3038",
-      "startCommand": "cd /Users/andrew/work/afc-work/purescript-portfolio && node bin/portfolio.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio",
-      "description": "portfolio serve on the Mini: the inventory and the tool own page, bound to 127.0.0.1 and read by Brunel Portfolio tab. Supervised by the Mini root group (fixtures/macmini-router/compose.yml, service portfolio) on bosun supervise :3990.",
-      "host": "macmini",
-      "tailscaleName": "andrews-mac-mini",
+      "startCommand": "",
+      "description": "portfolio serve, on every machine (locality every-machine): the inventory and the tool own page, bound to 127.0.0.1 and read by that machine's Brunel (Portfolio tab). A plain service in each machine's Bosun root group (service portfolio in fixtures/router/compose.yml on the MBP, fixtures/macmini-router/compose.yml on the Mini). startCommand is empty because a supervisor runs it, and the paths differ per machine. Its page looks for the executor's door (portfolio-run --serve, run by hand) one port above, :3039.",
       "environment": "native",
       "id": 217,
       "projectName": "PureScript portfolio: what exists where, and what is owed",
-      "projectId": 338
+      "projectId": 338,
+      "locality": "every-machine"
     },
     {
       "role": "api",
