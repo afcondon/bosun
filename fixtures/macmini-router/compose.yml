@@ -55,50 +55,43 @@ services:
   marginalia-api:
     x-bosun:
       host: macmini
-      # RULE 1 GAP: the port is hardcoded (`serve { port: 3100 }` in
-      # server/src/Main.purs), so the 3100 below is a statement, not a setting;
-      # Bosun cannot relocate it. Fine for a fixed production port; fix in
-      # Marginalia if it ever has to move.
-      # RULE 3: the per-clone .env the launchd wrapper sources is carried as
-      # typed env instead. Values copied from the Mini's .env on 2026-09-26.
-      # DuckDB is single-writer: never let a second instance start (the
-      # launchd agent must be booted out first, step 2 above).
-      # UNKNOWN: whether it closes DuckDB cleanly on SIGTERM (rule 5). Check
-      # the log after the first `/control/restart`.
-      # Moved from launchd (net.hylograph.marginalia.api, now disabled)
-      # 2026-09-26.
-      # NO PROCESS HERE TOUCHES /Volumes OR ~/Documents (2026-11-16). macOS
-      # charges a child's file access to Bosun's launcher, a Nix store path
-      # with no grant, and asks with a prompt too vague to judge (denied).
-      # Attachment reads and upload writes go through infovore-files on
-      # :8091, the one binary with the grant (uploads by create-only PUT);
-      # the STORE path is only a prefix for building /attachments/ URLs.
-      # Blog drafts live under ~/work, not ~/Documents, for the same reason.
+      # Marginalia 2 (Marginalia #121) since the cutover; Marginalia 1's
+      # checkout (~/work/marginalia-demo/project-tracker) and its database are
+      # kept, untouched, until Andrew says otherwise.
+      # Production checkout ~/work/marginalia-live, built by its own `make`;
+      # never the development checkout ~/work/afc-work/marginalia.
+      # DuckDB is single-writer: one instance, and nothing else opens the file.
+      # NO PROCESS HERE TOUCHES /Volumes OR ~/Documents (2026-11-16): the
+      # server reads attachment files itself only inside the workspace, and
+      # the store through infovore-files on :8091; anything else it refuses
+      # without trying (Marginalia.Server.Store).
       process:
-        cwd: /Users/andrew/work/marginalia-demo/project-tracker
-        command: node server/run.js
+        cwd: /Users/andrew/work/marginalia-live
+        command: node server/run.mjs
         env:
+          MARGINALIA_PORT: "3100"
+          MARGINALIA_DB: "/Users/andrew/work/marginalia-live/var/marginalia.duckdb"
+          MARGINALIA_WORKSPACE: "/Users/andrew/work/afc-work"
           MARGINALIA_ATTACHMENT_STORE: "/Volumes/Crucial4TB/Documents/Notes Attachments/"
           MARGINALIA_ATTACHMENTS_PROXY: "http://127.0.0.1:8091/marginalia-attachments"
-          MARGINALIA_BLOG_DRAFTS: "/Users/andrew/work/marginalia-demo/blog-drafts"
       expose:
         - host: 3100
 
   marginalia-frontend:
-    # It reverse-proxies /api/* to :3100 and /transcribe to :3200.
-    # Moved from launchd (net.hylograph.marginalia.frontend, now disabled)
-    # 2026-09-26.
+    # The broadsheet; serves frontend/public and hands /api/* to :3100.
+    # Marginalia 1's /capture, /map, /finance and /blog-assets are not served
+    # (capture is Marginalia 2's Phase 9, the map Phase 8; finance was left
+    # behind).
     depends_on:
       - marginalia-api
-      - marginalia-whisper
     x-bosun:
       host: macmini
       process:
-        cwd: /Users/andrew/work/marginalia-demo/project-tracker
-        command: MARGINALIA_FRONTEND_PORT=3101 node tools/frontend-server.mjs
+        cwd: /Users/andrew/work/marginalia-live
+        command: node frontend/serve.mjs
         env:
-          MARGINALIA_ATTACHMENT_STORE: "/Volumes/Crucial4TB/Documents/Notes Attachments/"
-          MARGINALIA_ATTACHMENTS_PROXY: "http://127.0.0.1:8091/marginalia-attachments"
+          MARGINALIA_FRONTEND_PORT: "3101"
+          MARGINALIA_API: "http://127.0.0.1:3100"
       expose:
         - host: 3101
 
