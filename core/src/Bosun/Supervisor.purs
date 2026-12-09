@@ -287,6 +287,12 @@ decide cfg now s o = case o.ready of
     | booting -> Starting
     | exhausted -> InBackoff
     | isJust s.launchedAt -> Failed   -- launched, grace spent, group gone ⇒ crashed
+    -- Seen up and now gone, though this supervisor never launched it: a
+    -- service it ADOPTED at bring-up (Supervise.purs, `bringUp`). It died, so
+    -- it is a crash like any other: counted, backed off, and subject to its
+    -- restart policy. Read as `Down` it would be relaunched as a first start,
+    -- with no count, no backoff and no regard for `restart: never`.
+    | wasUp -> Failed
     | otherwise -> Down               -- never launched ⇒ bring it up
   where
   suspended = case s.suspendedUntil of

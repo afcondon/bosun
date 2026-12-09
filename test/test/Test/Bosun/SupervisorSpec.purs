@@ -100,6 +100,10 @@ spec = describe "Bosun.Supervisor" do
     it "never launched + down ⇒ Down (bring it up)" do
       (one cfg 2000.0 (initialSvc 0.0) { ready: Down, groupAlive: false }).status `shouldEqual` "down"
 
+    it "adopted (never launched here, seen up) + group gone ⇒ Failed: a crash, not a first start" do
+      let adopted = (initialSvc 0.0) { status = Running }
+      (one cfg 2000.0 adopted { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
+
     it "ready ⇒ Running, and recovery resets fails + clears the backoff window" do
       let prev = (initialSvc 0.0) { fails = 3, suspendedUntil = Just 9999.0, status = Failed }
           r = one cfg 2000.0 prev { ready: Running, groupAlive: true }

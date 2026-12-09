@@ -42,6 +42,7 @@ import Glassbox.Codec.JSON (parseSpec)
 import Glassbox.Run (setConfig, setFact, worldFrom)
 import Glassbox.Spec (CommandId, ConfigId(..), EventId, FactId(..), RefusalId, Spec, StateId, Value(..), textOfRefusal)
 import Bosun.Protocol.State (StateDoc, printState)
+import Bosun.Executor (Executor(..))
 import Bosun.Plan (Change(..), Plan, Status(..), plan, planSteps)
 import Bosun.Reconcile (buildAliases, reconcile)
 import Bosun.Report (renderAddressMiss, renderCommand, renderReport, renderTeardown, renderTeardownSummary)
@@ -327,9 +328,43 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       -- process — the staleness this whole branch exists to remove.
       Ref.modify_ (\m -> foldr (Map.delete <<< _.id) m (launchesOf p)) teardownRef
 
+    -- Bring-up plans against what is ALREADY running, not against nothing.
+    --
+    -- It used to plan against `Map.empty`, so a supervisor that restarted (a
+    -- new build, a `launchctl kickstart`) Started every service, and every
+    -- Start reaps the pidfile's group before it launches: a root restart was a
+    -- silent bounce of the whole tree, Atlantis included, with the restart
+    -- counters still at 0 (seen on the Mini 2026-12-09).
+    --
+    -- A service is adopted only when both facts are ours: the process group
+    -- OUR pidfile records is alive, and its readiness probe reads it up. A
+    -- live group that does not answer may be hung, and a port that answers
+    -- with no live group of ours is a stranger; both are launched as before.
+    -- A service that declares a group this VM can host is never adopted: a
+    -- generation launched as a process must give way to the hosted one, and a
+    -- generation hosted by the previous VM died with it.
     bringUp = do
       now <- nowMs
-      enactPlan "bring-up" now Map.empty
+      dep <- Ref.read depRef
+      obs <- observeSupSnapshot targets dep
+      let
+        hostable = Set.fromFoldable
+          (map _.id (A.filter (\sv -> hostsGroups && declaresGroup sv) (deploymentServices dep)))
+        adopted = Map.filterWithKey
+          (\sid o -> o.groupAlive && answers o.ready && not (Set.member sid hostable))
+          obs
+      unless (Map.isEmpty adopted)
+        (log ("supervise: adopting " <> intercalate ", " (map unServiceId (A.fromFoldable (Map.keys adopted)))))
+      enactPlan "bring-up" now (map (const Running) adopted)
+
+    answers = case _ of
+      Running -> true
+      Unknown _ -> true
+      _ -> false
+
+    declaresGroup sv = case sv.launch.executor of
+      Process pr -> isJust pr.group
+      _ -> false
 
     bringDown = do
       vd <- Ref.read vdRef
