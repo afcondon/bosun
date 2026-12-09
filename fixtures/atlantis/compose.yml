@@ -418,6 +418,6 @@ services:
         maxRetries: 5
       process:
         cwd: /Users/afc/work/afc-work/music/continuo
-        command: ./build-apple/continuo_artefacts/Release/continuo --plugin /Library/Audio/Plug-Ins/Components/PianoOne.component@1=Piano --plugin AudioUnit:Synths/aumu,Inst,Splc@2=Strings --gain 0.7
+        command: ./build-apple/continuo_artefacts/Release/continuo --plugin /Library/Audio/Plug-Ins/Components/PianoOne.component@1=Piano --plugin AudioUnit:Synths/aumu,Inst,Splc@2=Strings --gain 0.7 --device AtlantisCall
       expose:
         - socket: /Users/afc/.continuo/control.sock
