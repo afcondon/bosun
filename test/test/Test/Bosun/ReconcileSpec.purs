@@ -66,7 +66,7 @@ tiltedRegistry = inst
   , localName = "psd3-tilted-radio"
   , role = mkRole "frontend"
   , host = Just (mkHost "mbp")
-  , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [] }
+  , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [], group: Nothing }
   , reachability = hostPort (port_ 3013)
   }
 
@@ -107,7 +107,7 @@ spec = describe "Bosun.Reconcile" do
         , localName = "polyglot-website"
         , role = mkRole "website"
         , host = Just (mkHost "mbp")
-        , executor = Process { cwd: absPath "/Users/afc/work/afc-work/polyglot-deploy", command: "static-httpd -root site/polyglot/public -port 3040", env: [] }
+        , executor = Process { cwd: absPath "/Users/afc/work/afc-work/polyglot-deploy", command: "static-httpd -root site/polyglot/public -port 3040", env: [], group: Nothing }
         , reachability = hostPort (port_ 3040)
         }
       webDocker = inst

@@ -35,5 +35,5 @@ parseStartCommand raw =
         pathPart = String.trim (fromMaybe "" (A.head parts))
         command = String.joinWith " && " (A.drop 1 parts)
       in case mkAbsPath pathPart of
-        Just cwd -> Process { cwd, command, env: [] }
+        Just cwd -> Process { cwd, command, env: [], group: Nothing }
         Nothing -> Unmanaged t

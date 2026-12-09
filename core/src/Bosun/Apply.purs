@@ -27,7 +27,7 @@ import Prelude
 
 import Bosun.Artifact (Artifact(..), ArtifactRef(..))
 import Bosun.Atoms (EnvVar, Port, ServiceId, unAbsPath, unEnvVar, unPort, unServiceId)
-import Bosun.Executor (Executor(..))
+import Bosun.Executor (Executor(..), HostedGroup)
 import Bosun.Plan (Change(..), Plan, changeRef, planSteps)
 import Bosun.ProcessTitle (GroupName, processTitle, titledCommand, titledEnv)
 import Bosun.Reachability (Address(..), addresses)
@@ -44,10 +44,21 @@ import Data.Tuple (Tuple(..))
 -- | A launch action. `Shell` is a local command (optionally in a cwd); `Ssh`
 -- | runs an inner command on a remote login target; `Manual` is a documented
 -- | action Bosun does not (yet) automate — never silently dropped.
+-- |
+-- | `HostGroup` and `DropGroup` are the launch and the stop of a process that
+-- | declares a group (`Bosun.Executor.HostedGroup`). Each carries `otherwise`,
+-- | the plain process command for the same step, and an exec edge that cannot
+-- | host a group runs that: `renderCommand` renders it, so every edge that
+-- | renders and runs a line needs no change. An edge that can host starts the
+-- | group in its own VM on `port`, having first run `reap` (the stop of the
+-- | plain process), so that a generation launched as a process by an earlier
+-- | build is not left holding the port.
 data Command
   = Shell { cwd :: Maybe String, line :: String }
   | Ssh String Command
   | Manual String
+  | HostGroup { service :: ServiceId, group :: HostedGroup, port :: Port, reap :: Command, otherwise :: Command }
+  | DropGroup { service :: ServiceId, group :: HostedGroup, otherwise :: Command }
 derive instance Eq Command
 
 -- | One command in a script, with the stage it belongs to and the service it
@@ -187,19 +198,33 @@ commandIn group tmap change svc = map (wrap target) (raw change)
   -- The launch is titled `<group>:<service>` (Bosun.ProcessTitle): in the
   -- environment for every Process, and in the command itself when it runs
   -- `node` directly.
-  processLaunch pr = Shell
-    { cwd: Just (unAbsPath pr.cwd)
-    , line: daemonize target.platform.os svc.id case map (\g -> processTitle g svc.id) group of
-        Just title -> envAssign (titledEnv title pr.env) <> titledCommand title pr.command
-        Nothing -> envAssign pr.env <> pr.command
-    }
+  processLaunch pr = hosted pr.group
+    ( Shell
+        { cwd: Just (unAbsPath pr.cwd)
+        , line: daemonize target.platform.os svc.id case map (\g -> processTitle g svc.id) group of
+            Just title -> envAssign (titledEnv title pr.env) <> titledCommand title pr.command
+            Nothing -> envAssign pr.env <> pr.command
+        }
+    )
+
+  -- A process that declares a group is launched as `HostGroup` when the group
+  -- has a port to answer on (the service's own listening port); the plain
+  -- launch rides along as what to do where a group cannot be hosted.
+  hosted declared plain = case declared, A.head (A.mapMaybe listenPortOf (A.fromFoldable (addresses svc.reachability))) of
+    Just hostedGroup, Just port ->
+      HostGroup { service: svc.id, group: hostedGroup, port, reap: plainStop, otherwise: plain }
+    _, _ -> plain
 
   -- Stop a Process by killing the group `daemonize` recorded for it — Bosun's
   -- own record of what it launched, NOT "whatever holds the port" — and REPORT
   -- which of the six `TeardownVerdict`s that established. A missing pidfile
   -- still does not abort the teardown of the other services, but it no longer
   -- passes for having stopped anything.
-  processStop = Shell { cwd: Nothing, line: pidStop svc.id }
+  plainStop = Shell { cwd: Nothing, line: pidStop svc.id }
+
+  processStop pr = case pr.group of
+    Just hostedGroup -> DropGroup { service: svc.id, group: hostedGroup, otherwise: plainStop }
+    Nothing -> plainStop
 
   raw :: Change -> Maybe Command
   raw = case _ of
@@ -214,7 +239,7 @@ commandIn group tmap change svc = map (wrap target) (raw change)
       ex -> manual ex
     Stop _ -> Just case svc.launch.executor of
       Container _ -> docker "stop"
-      Process _ -> processStop
+      Process pr -> processStop pr
       ex -> manual ex
 
 -- | Commands that PUBLISH a service after it launches — the network-exposure
@@ -272,6 +297,14 @@ wrap :: Target -> Command -> Command
 wrap target cmd = case cmd of
   Shell _ -> case target.exec of
     RemoteSsh dest -> Ssh (unSshDest dest) cmd
+    LocalExec -> cmd
+  -- A group cannot be hosted in this VM for a service on another machine:
+  -- there it is the plain process, launched over ssh like any other.
+  HostGroup h -> case target.exec of
+    RemoteSsh _ -> wrap target h.otherwise
+    LocalExec -> cmd
+  DropGroup d -> case target.exec of
+    RemoteSsh _ -> wrap target d.otherwise
     LocalExec -> cmd
   _ -> cmd
 

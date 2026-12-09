@@ -89,7 +89,7 @@ planFixture =
       , localName = "store-db"
       , role = mkRole "db"
       , reachability = hostPort (port_ 5432)
-      , executor = Process { cwd: absPath "/srv/store-db", command: "postgres", env: [] }
+      , executor = Process { cwd: absPath "/srv/store-db", command: "postgres", env: [], group: Nothing }
       , health = inst.health { readiness = TcpConnect (port_ 5432) }
       }
   , inst
@@ -98,7 +98,7 @@ planFixture =
       , localName = "store-api"
       , role = mkRole "api"
       , reachability = hostPort (port_ 3000)
-      , executor = Process { cwd: absPath "/srv/store-api", command: "node server.js", env: [] }
+      , executor = Process { cwd: absPath "/srv/store-api", command: "node server.js", env: [], group: Nothing }
       , health = inst.health { readiness = HttpGet { port: port_ 3000, path: "/health", expectStatus: 200 } }
       , rawDeps = [ { to: "store:db", ordering: Nothing, requirement: Just (Requires OnReady) } ]
       }
@@ -108,7 +108,7 @@ planFixture =
       , localName = "store-worker"
       , role = mkRole "worker"
       , reachability = noNetwork
-      , executor = Process { cwd: absPath "/srv/store-worker", command: "node worker.js", env: [] }
+      , executor = Process { cwd: absPath "/srv/store-worker", command: "node worker.js", env: [], group: Nothing }
       , rawDeps = [ { to: "store:api", ordering: Nothing, requirement: Just BindsTo } ]
       }
   ]
@@ -120,7 +120,7 @@ fixture =
       , project = Just (mkProjectId "82")
       , localName = "psd3-tilted-radio"
       , host = Just (mkHost "mbp")
-      , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [] }
+      , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [], group: Nothing }
       , reachability = hostPort (port_ 3013)
       }
   , inst

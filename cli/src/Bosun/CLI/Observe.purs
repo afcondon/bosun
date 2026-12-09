@@ -23,7 +23,8 @@ import Prelude
 import Bosun.Atoms (Host, ServiceId, unAbsPath, unHost, unPort)
 import Bosun.CLI.Exec as Exec
 import Bosun.Executor (Executor(..))
-import Bosun.Holding (Holding(..), HoldingEvidence, holdingScript, judgeHolding, readHoldingEvidence, tcpPorts)
+import Bosun.CLI.Groups (hostsGroups, ownPid)
+import Bosun.Holding (Holding(..), HoldingEvidence, Pid, holdingScript, judgeHolding, judgeHostedHolding, readHoldingEvidence, tcpPorts)
 import Bosun.Target (TargetMap, isRemote, resolveTarget)
 import Bosun.Substrate (pidPath)
 import Bosun.Exposure (Exposure(..))
@@ -35,7 +36,7 @@ import Bosun.Supervisor (Observation)
 import Data.Map (Map)
 import Data.Map as Map
 import Data.Array as A
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), isJust)
 import Data.String.Common (joinWith)
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..))
@@ -178,15 +179,24 @@ observeHoldings targets svcs = do
     else do
       res <- Exec.execLine (holdingScript ports (map (\s -> { sid: s.id, cwd: serviceCwd s }) ported))
       pure (readHoldingEvidence { ran: res.ok, output: res.message })
-  pure (Map.fromFoldable (map (\s -> Tuple s.id (judgeOne ev s)) svcs))
+  self <- ownPid
+  pure (Map.fromFoldable (map (\s -> Tuple s.id (judgeOne self ev s)) svcs))
   where
   isLocal s = not (isRemote (resolveTarget targets s.host))
 
-  judgeOne :: HoldingEvidence -> LooseService -> Holding
-  judgeOne ev s =
+  judgeOne :: Pid -> HoldingEvidence -> LooseService -> Holding
+  judgeOne self ev s =
     if not (tcpJudged s) then NoPort
-    else if isLocal s then judgeHolding ev { sid: s.id, ports: tcpPorts s.reachability, cwd: serviceCwd s }
+    else if isLocal s then
+      (if hostedHere s then judgeHostedHolding self else judgeHolding)
+        ev { sid: s.id, ports: tcpPorts s.reachability, cwd: serviceCwd s }
     else Unobservable "the service runs on a remote host"
+
+  -- A service whose group this supervisor runs inside itself
+  -- (Bosun.CLI.Groups): the listener on its port is this very process.
+  hostedHere s = hostsGroups && case s.launch.executor of
+    Process p -> isJust p.group
+    _ -> false
 
   -- Judged only when the service's STATUS is read through its TCP port — a
   -- connect or an HTTP GET. Those are exactly the services a stranger on the

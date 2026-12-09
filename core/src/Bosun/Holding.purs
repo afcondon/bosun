@@ -34,6 +34,7 @@ module Bosun.Holding
   , holdingScript
   , readHoldingEvidence
   , judgeHolding
+  , judgeHostedHolding
   , strangers
   , describeHolder
   , holdingJson
@@ -270,7 +271,27 @@ judgeHolding
   :: HoldingEvidence
   -> { sid :: ServiceId, ports :: Array Port, cwd :: Maybe String }
   -> Holding
-judgeHolding ev svc
+judgeHolding = judgeHoldingWith (const false)
+
+-- | The holding of a service this supervisor HOSTS INSIDE ITSELF: a group
+-- | run in the supervisor's own VM (`Bosun.Executor.HostedGroup`), so the
+-- | process listening on the service's port is the supervisor, `self`. That
+-- | listener is ours although no pidfile records it. Without this it would be
+-- | read as a stranger, and a claimable one, since it runs from the service's
+-- | own directory: a `restart` of the service would stop the supervisor.
+judgeHostedHolding
+  :: Pid
+  -> HoldingEvidence
+  -> { sid :: ServiceId, ports :: Array Port, cwd :: Maybe String }
+  -> Holding
+judgeHostedHolding self = judgeHoldingWith (\holder -> holder.pid == self)
+
+judgeHoldingWith
+  :: (Holder -> Boolean)
+  -> HoldingEvidence
+  -> { sid :: ServiceId, ports :: Array Port, cwd :: Maybe String }
+  -> Holding
+judgeHoldingWith alsoOurs ev svc
   | A.null svc.ports = NoPort
   | not ev.readable = Unobservable "the port lookup did not complete (is lsof installed?)"
   | otherwise =
@@ -285,7 +306,7 @@ judgeHolding ev svc
 
   recorded = Map.lookup (unServiceId svc.sid) ev.recorded
 
-  isOurs h = Just h.pgid == recorded
+  isOurs h = Just h.pgid == recorded || alsoOurs h
 
   -- The physical form when the host could resolve it, else the registered
   -- string: a directory that no longer exists still names where the service

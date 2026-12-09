@@ -389,6 +389,63 @@ record the Go work are kept, each with a note at the top.
 
 ---
 
+## D-B2 — A group can be hosted inside the supervisor that launches it
+
+**Date.** 2026-12-09.
+
+**Context.** Each group was one `bosun supervise`, and so one VM. On the MBP
+that is four: the root and the three groups it launches (Minard, Brunel,
+Atlantis). Measured on the Mini, one held group of one service: the BEAM 66 MB
+of physical footprint, node 32 MB, a hand-written minimal Go resident 5 MB;
+idle CPU under 0.1 s per five minutes on all three. So four groups cost about
+265 MB to hold four small loops. (The 170 to 290 MB each that prompted this
+was a leak in the purerl `st` port, fixed in `purerl-ports` `36a69b8`; the
+66 MB is what was left.) Going to Go was set aside: Bosun's old Go column no
+longer compiles (the Go compiler took 40 GB on the generated code and did not
+finish), and Andrew expects to drop Gnomon for one of two Go backends being
+written elsewhere, which will be measured when they exist.
+
+**Decision.** A process that is the supervisor of another group may declare
+that group: `process.group: { compose, registry, held?, tailnet-read? }`
+(`Bosun.Executor.HostedGroup`). Its launch is then `HostGroup` and its stop
+`DropGroup` (`Bosun.Apply`). A supervisor that can host groups, the BEAM one,
+runs the group as an Erlang process in its own VM, on the service's own port.
+One that cannot (node, a one-shot `apply`, a service on another machine) runs
+the service's `command`, as before: both commands render as the plain process
+command, so no other exec edge changed.
+
+The declaration sits on the root group's existing service, beside the
+`command` it replaces at run time, for three reasons. The root's `/state`
+keeps its row for each supervisor. The Chair builds its tree by reading
+`supervise --port N <compose> <registry>` out of those services' commands
+(`parseSupervise`, chair-server), and still can. And the root's own restart
+policy keeps the group alive, so there is one supervision mechanism and not a
+second keeper beside it. A separate groups file was built first and dropped
+for exactly these.
+
+**Consequences.**
+- Four held groups in one VM measured 75 MB, about 3 MB for each group after
+  the first.
+- A hosted group and its host share a VM. They are isolated as Erlang
+  processes: killing one group's process leaves the others' services, pids
+  and restart counts untouched (`scripts/groups-acceptance.sh`). They are not
+  isolated from the VM: a VM fault, or a restart to pick up a new Bosun
+  build, restarts every hosted group at once, where before one group's
+  supervisor could be bounced alone. Hot code loading is the BEAM's answer
+  and is not built.
+- The listener on a hosted group's port is the host itself, running from the
+  service's own directory. Judged as any other service that is a claimable
+  stranger, and `restart` stops claimable strangers; `judgeHostedHolding`
+  reads it as ours.
+- Upgrading needs no step of its own: a host started over supervisors that an
+  earlier build launched as processes reaps each one before hosting its group.
+- A group restarted in its host leaves the dozen `Effect.Ref` processes of its
+  previous run behind (purerl's `Ref` is an unlinked `gen_server`). Small, and
+  bounded by how often a group restarts; not fixed.
+- Lines printed by hosted groups share the host's log, unlabelled.
+
+---
+
 ## Still open (deferred, not blocking)
 
 - **E10** — the full EdgeKind × tool *fidelity matrix* (which requirement

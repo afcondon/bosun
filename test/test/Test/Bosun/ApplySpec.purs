@@ -8,11 +8,11 @@ module Test.Bosun.ApplySpec where
 
 import Prelude
 
-import Bosun.Apply (applyScript, downScript)
+import Bosun.Apply (Command(..), applyScript, downScript)
 import Bosun.ProcessTitle (mkGroupName)
 import Bosun.Artifact (Artifact(..), mkRef)
 import Bosun.Atoms (AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkHost, mkPort, mkServiceId)
-import Bosun.Reachability (Address(..), BindScope(..), Reachability(..))
+import Bosun.Reachability (Address(..), BindScope(..), Reachability(..), hostPort)
 import Bosun.Target (defaultTargets)
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
 import Bosun.Plan (Snapshot, Status(..), plan)
@@ -39,11 +39,11 @@ absPath s = unsafePartial (fromJust (mkAbsPath s))
 
 procLeaf :: String -> String -> String -> LooseService
 procLeaf name cwd cmd =
-  (leaf name) { launch = { executor: Process { cwd: absPath cwd, command: cmd, env: [] }, localName: name, artifact: Nothing } }
+  (leaf name) { launch = { executor: Process { cwd: absPath cwd, command: cmd, env: [], group: Nothing }, localName: name, artifact: Nothing } }
 
 procLeafEnv :: String -> String -> String -> Array (Tuple EnvVar String) -> LooseService
 procLeafEnv name cwd cmd env =
-  (leaf name) { launch = { executor: Process { cwd: absPath cwd, command: cmd, env }, localName: name, artifact: Nothing } }
+  (leaf name) { launch = { executor: Process { cwd: absPath cwd, command: cmd, env, group: Nothing }, localName: name, artifact: Nothing } }
 
 -- a container from a PREBUILT image (build-once-ship): apply should pull, not
 -- build, this artifact.
@@ -177,6 +177,54 @@ spec = describe "Bosun.Apply" do
   it "down: the Process Stop script carries no single quote (it is ssh-wrapped in them)" $
     withDownScript (mkDeployment [ procLeaf "a" "/srv/a" "run-a" ]) \lines ->
       A.any (String.contains (Pattern "'")) lines `shouldEqual` false
+
+  -- A process that declares its group (Bosun.Executor.HostedGroup): the root
+  -- group's `atlantis-supervisor`. Its launch is `HostGroup` and its stop
+  -- `DropGroup`, which an edge that can host a group carries out in its own VM.
+  -- Each RENDERS as the plain process command, which is what every other edge
+  -- runs, so a script printed or run where no group can be hosted is exactly
+  -- the script of a service that declared none.
+  describe "a process that declares its group" do
+    let
+      declared = { compose: "/fx/atlantis/compose.yml", registry: "/fx/atlantis/registry.json", held: true, tailnetRead: false }
+      plainLeaf = (procLeaf "a" "/srv/a" "run-a") { reachability = hostPort (port_ 3994) }
+      groupLeaf = plainLeaf { launch = { executor: Process { cwd: absPath "/srv/a", command: "run-a", env: [], group: Just declared }, localName: "a", artifact: Nothing } }
+      commandsOf d = case toEither (validate d) of
+        Left _ -> []
+        Right vd -> map _.command (applyScript (mkGroupName "rig") defaultTargets vd (plan vd { desired: vd, recorded: Nothing, observed: snap [] }))
+      stopsOf d = case toEither (validate d) of
+        Left _ -> []
+        Right vd -> map _.command (downScript defaultTargets vd)
+
+    it "launches as HostGroup, on the service's own port, carrying the plain launch and the plain stop" do
+      case commandsOf (mkDeployment [ plainLeaf ]), stopsOf (mkDeployment [ plainLeaf ]), commandsOf (mkDeployment [ groupLeaf ]) of
+        [ plainLaunch ], [ plainStop ], [ HostGroup hosting ] -> do
+          hosting.group `shouldEqual` declared
+          hosting.port `shouldEqual` port_ 3994
+          (hosting.otherwise == plainLaunch) `shouldEqual` true
+          (hosting.reap == plainStop) `shouldEqual` true
+        _, _, _ -> fail "expected one plain launch, one plain stop and one HostGroup"
+
+    it "stops as DropGroup, carrying the plain stop, and still reports its teardown" do
+      case stopsOf (mkDeployment [ plainLeaf ]), stopsOf (mkDeployment [ groupLeaf ]) of
+        [ plainStop ], [ DropGroup dropping ] -> do
+          dropping.group `shouldEqual` declared
+          (dropping.otherwise == plainStop) `shouldEqual` true
+        _, _ -> fail "expected one plain stop and one DropGroup"
+
+    it "renders, launch and stop, exactly as the same service with no group declared" do
+      map renderCommand (commandsOf (mkDeployment [ groupLeaf ])) `shouldEqual` map renderCommand (commandsOf (mkDeployment [ plainLeaf ]))
+      map renderCommand (stopsOf (mkDeployment [ groupLeaf ])) `shouldEqual` map renderCommand (stopsOf (mkDeployment [ plainLeaf ]))
+
+    it "with no port to answer on it cannot be hosted: a plain launch" do
+      case commandsOf (mkDeployment [ groupLeaf { reachability = (procLeaf "a" "/srv/a" "run-a").reachability } ]) of
+        [ Shell _ ] -> pure unit
+        _ -> fail "expected a plain Shell launch"
+
+    it "on another machine it is the plain process over ssh, never hosted here" do
+      case commandsOf (mkDeployment [ groupLeaf { host = Just (mkHost "macmini") } ]) of
+        [ Ssh _ (Shell _) ] -> pure unit
+        _ -> fail "expected the plain launch, ssh-wrapped"
 
   it "Process Restart -> kill the recorded group, then relaunch (recording the new one)" $
     withScript (mkDeployment [ procLeaf "a" "/srv/a" "run-a" ]) (snap [ Tuple "a" Failed ]) \lines ->

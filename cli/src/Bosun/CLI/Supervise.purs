@@ -25,9 +25,10 @@ import Prelude
 import Bosun.Adapters.Compose (ingestCompose)
 import Bosun.Adapters.Registry (ingestRegistry)
 import Bosun.Apply (Command(..), StagedCommand, applyScript, downScript)
-import Bosun.ProcessTitle (GroupName, groupOfComposePath)
-import Bosun.Atoms (ServiceId, unServiceId)
+import Bosun.ProcessTitle (GroupName, groupOfComposePath, unGroupName)
+import Bosun.Atoms (ServiceId, unPort, unServiceId)
 import Bosun.CLI.Exec (execLine)
+import Bosun.CLI.Groups (dropGroup, hostGroup, hostsGroups)
 import Bosun.CLI.IO (readJsonFile, readYamlFile)
 import Bosun.CLI.Observe (observeHolding, observeHoldings, observeSupSnapshot)
 import Bosun.Holding (Holding(..), describeHolder, holderRow, readReap, reapScript, reapSettled, reapTag, settleTeardown, strangers)
@@ -44,7 +45,7 @@ import Bosun.Protocol.State (StateDoc, printState)
 import Bosun.Plan (Change(..), Plan, Status(..), plan, planSteps)
 import Bosun.Reconcile (buildAliases, reconcile)
 import Bosun.Report (renderAddressMiss, renderCommand, renderReport, renderTeardown, renderTeardownSummary)
-import Bosun.ResidentAccess (Audience)
+import Bosun.ResidentAccess (Audience(..))
 import Bosun.Serve (controlPort)
 import Bosun.Service (Deployment, LooseService, ValidatedDeployment, deploymentServices, unServiceRef, unValidatedDeployment)
 import Bosun.Substrate (TeardownVerdict(..), leaseEveryMs, pidLease, readTeardown, teardownSettled, teardownTag)
@@ -236,10 +237,25 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
 
     runOne sc = case sc.command of
       Manual note -> log ("  · skip (manual): " <> note)
+      HostGroup hosting | hostsGroups -> hostHere hosting
       command -> do
         let line = renderCommand command
         res <- execLine line
         log ("  " <> (if res.ok then "✓" else "✗") <> " " <> line)
+
+    -- Launch a service that declares its group by running the group in this
+    -- VM (Bosun.CLI.Groups). `reap` first: a generation that an earlier build
+    -- launched as a process would otherwise keep the port, and keep
+    -- supervising the same services beside this one.
+    hostHere hosting = do
+      _ <- execLine (renderCommand hosting.reap)
+      let
+        name = groupOfComposePath hosting.group.compose
+        audience = if hosting.group.tailnetRead then TailnetReaders else LocalOnly
+        what = "host group " <> unGroupName name <> " on :" <> show (unPort hosting.port) <> " in this VM"
+      started <- hostGroup name hosting.port
+        (runSupervise targets (Just (unPort hosting.port)) hosting.group.held audience hosting.group.compose hosting.group.registry)
+      log (if started then "  ✓ " <> what else "  ✗ " <> what <> ": something else holds the port")
 
     enact label script =
       when (not (A.null script)) do
@@ -260,6 +276,15 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       Manual note -> do
         log ("  · skip (manual): " <> note)
         pure Nothing
+      -- Stop a service that declares its group: the group hosted here, and
+      -- the plain stop as well, for a generation launched as a process. The
+      -- verdict is the hosted group's if there was one.
+      DropGroup dropping | hostsGroups -> do
+        dropped <- dropGroup (groupOfComposePath dropping.group.compose)
+        res <- execLine (renderCommand dropping.otherwise)
+        let v = if dropped then Reaped else readTeardown { ran: res.ok, output: res.message }
+        log ("  " <> (if teardownSettled v then "✓" else "✗") <> " " <> renderTeardown sc.service v)
+        pure (Just (Tuple sc.service v))
       command -> do
         let line = renderCommand command
         res <- execLine line

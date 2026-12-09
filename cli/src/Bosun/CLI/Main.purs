@@ -431,7 +431,7 @@ fixture =
       , project = Just (mkProjectId "82")
       , localName = "psd3-tilted-radio"
       , host = Just (mkHost "mbp")
-      , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [] }
+      , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [], group: Nothing }
       , reachability = hostPort (port_ 3013)
       }
   , inst

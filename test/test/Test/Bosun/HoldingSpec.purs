@@ -9,7 +9,7 @@ module Test.Bosun.HoldingSpec where
 import Prelude
 
 import Bosun.Atoms (Port, ServiceId, mkPort, mkServiceId)
-import Bosun.Holding (Holding(..), ReapVerdict(..), holdingJson, holdingScript, holdingTag, jsonString, judgeHolding, mkPid, readHoldingEvidence, readReap, reapScript, settleTeardown, strangers)
+import Bosun.Holding (Holding(..), ReapVerdict(..), holdingJson, holdingScript, holdingTag, jsonString, judgeHolding, judgeHostedHolding, mkPid, readHoldingEvidence, readReap, reapScript, settleTeardown, strangers)
 import Bosun.Substrate (TeardownVerdict(..))
 import Data.Array as A
 import Data.Maybe (Maybe(..), fromJust)
@@ -82,6 +82,18 @@ spec = describe "Bosun.Holding" do
       holdingTag h `shouldEqual` "stranger"
       map _.pid (strangers h) `shouldEqual` [ mkPid 94743 ]
       claimable h `shouldEqual` Just true
+
+    -- A group hosted inside the supervisor (Bosun.CLI.Groups): the listener on
+    -- the service's port IS the supervisor. Judged as any other service it is
+    -- a claimable stranger, and `restart` stops claimable strangers.
+    it "a listener that is the supervisor itself is OURS for a service it hosts, not a stranger to stop" do
+      let service = { sid: sid "friends-of-itajara", ports: [ port 3029 ], cwd: Just itajaraDir }
+      holdingTag (judgeHostedHolding (mkPid 94743) (readHoldingEvidence { ran: true, output: sample }) service) `shouldEqual` "ours"
+      holdingTag (judge service) `shouldEqual` "stranger"
+
+    it "hosting does not excuse anyone else on the port" do
+      let service = { sid: sid "friends-of-itajara", ports: [ port 3029 ], cwd: Just itajaraDir }
+      holdingTag (judgeHostedHolding (mkPid 1) (readHoldingEvidence { ran: true, output: sample }) service) `shouldEqual` "stranger"
 
     it "the same orphan seen from a service in another directory is NOT claimable" do
       let h = judge { sid: sid "friends-of-itajara", ports: [ port 3029 ], cwd: Just "/elsewhere" }

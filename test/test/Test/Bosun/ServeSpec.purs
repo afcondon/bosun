@@ -37,7 +37,7 @@ procSvc name port host cwd cmd =
   (leaf name)
     { host = Just (mkHost host)
     , reachability = hostPort (port_ port)
-    , launch = { executor: Process { cwd: absPath cwd, command: cmd, env: [] }, localName: name, artifact: Nothing }
+    , launch = { executor: Process { cwd: absPath cwd, command: cmd, env: [], group: Nothing }, localName: name, artifact: Nothing }
     }
 
 spec :: Spec Unit
@@ -103,7 +103,7 @@ spec = describe "Bosun.Serve.servePlan" do
     let
       svc = (leaf "w")
         { host = Just (mkHost "mbp")
-        , launch = { executor: Process { cwd: absPath "/srv/w", command: "run", env: [] }, localName: "w", artifact: Nothing }
+        , launch = { executor: Process { cwd: absPath "/srv/w", command: "run", env: [], group: Nothing }, localName: "w", artifact: Nothing }
         }
       p = servePlan (mkDeployment [ svc ])
     p.routes `shouldEqual` []
@@ -201,7 +201,7 @@ spec = describe "Bosun.Serve.servePlan" do
         svc = (leaf "es9")
           { host = Just (mkHost "mbp")
           , reachability = unixSocket (absPath "/Users/afc/.es9/control.sock")
-          , launch = { executor: Process { cwd: absPath "/srv/es9", command: "es9-daemon", env: [] }, localName: "es9", artifact: Nothing }
+          , launch = { executor: Process { cwd: absPath "/srv/es9", command: "es9-daemon", env: [], group: Nothing }, localName: "es9", artifact: Nothing }
           }
         p = servePlanWith [ broker "es9" ] (mkDeployment [ svc ])
       -- under proxy rules this is NoHostPort, i.e. invisible to the router

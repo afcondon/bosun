@@ -9,6 +9,14 @@
 %%
 %% The HTTP server is the BEAM's own socket layer with `{packet, http_bin}`;
 %% no web server library is involved.
+%%
+%% The owner and the listener are LINKED to the process that opens the
+%% resident, and so to each other through it. A resident with no owner
+%% answers nothing and ticks nothing, so if either dies the opener dies with
+%% it. For a group in a VM of its own that ends the VM, and whatever started
+%% it starts it again. For a group hosted in another's VM (Groups.erl) it
+%% ends that group's process and frees its port, and the group that hosts it
+%% sees the port go and restarts it, as it would a process.
 -module(bosun_cLI_resident@foreign).
 -export([residentImpl/0, nowMs/0]).
 
@@ -17,7 +25,7 @@ nowMs() -> fun() -> float(erlang:system_time(millisecond)) end.
 residentImpl() ->
     fun(Host, Admits, Cfg) ->
         #{statusPort := Port, intervalMs := IntervalMs} = Cfg,
-        Owner = spawn(fun() ->
+        Owner = spawn_link(fun() ->
                           {ok, _} = timer:send_interval(IntervalMs, tick),
                           owner(Cfg)
                       end),
@@ -25,7 +33,7 @@ residentImpl() ->
         case gen_tcp:listen(Port, [binary, {packet, http_bin}, {active, false},
                                    {reuseaddr, true}, {ip, Address}]) of
             {ok, Listen} ->
-                spawn(fun() -> accept(Listen, Owner, Admits) end),
+                spawn_link(fun() -> accept(Listen, Owner, Admits) end),
                 io:format("  resident: /state + /control on ~s:~b, tick ~bms.~n", [Host, Port, IntervalMs]);
             {error, Reason} ->
                 io:format("  ✗ resident /state :~b (~p)~n", [Port, Reason])

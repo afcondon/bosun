@@ -236,6 +236,10 @@ renderCommand = case _ of
   Shell s -> maybe "" (\c -> "cd " <> c <> " && ") s.cwd <> s.line
   Ssh target inner -> "ssh " <> target <> " '" <> renderCommand inner <> "'"
   Manual note -> "# MANUAL: " <> note
+  -- What an edge that cannot host a group runs. One that can says what it did
+  -- in its own words (`Bosun.CLI.Supervise`).
+  HostGroup h -> renderCommand h.otherwise
+  DropGroup d -> renderCommand d.otherwise
 
 -- ── the `bosun serve` admission report ────────────────────────────────────────
 

@@ -25,7 +25,7 @@ port_ :: Int -> Port
 port_ n = unsafePartial (fromJust (mkPort n))
 
 process :: String -> Executor
-process command = Process { cwd: unsafeAbs, command, env: [] }
+process command = Process { cwd: unsafeAbs, command, env: [], group: Nothing }
   where
   -- cwd is irrelevant to artifactOf (it reads the command), so any abs path.
   unsafeAbs = unsafePartial (fromJust (mkAbsPath "/x"))

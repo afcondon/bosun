@@ -167,7 +167,7 @@ serveSvc i = build <$> chooseInt 0 5
   proc h cmd = (leaf name)
     { host = Just (mkHost h)
     , reachability = hostPort (port_ port)
-    , launch = { executor: Process { cwd: absPath ("/srv/" <> name), command: cmd, env: [] }, localName: name, artifact: Nothing }
+    , launch = { executor: Process { cwd: absPath ("/srv/" <> name), command: cmd, env: [], group: Nothing }, localName: name, artifact: Nothing }
     }
   build = case _ of
     0 -> proc "mbp" ("run -p " <> show port)                 -- ADMIT (local, port in cmd)

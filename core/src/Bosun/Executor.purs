@@ -16,8 +16,22 @@ import Data.Maybe (Maybe)
 import Data.Show.Generic (genericShow)
 import Data.Tuple (Tuple)
 
+-- | A `Process` that is a `bosun supervise` of another group can say so, by
+-- | declaring that group. A supervisor that can host groups inside itself (the
+-- | BEAM one) then runs the group in its own VM and never runs `command`; one
+-- | that cannot (node, a one-shot `apply`, a remote host) runs `command`, as
+-- | for any other process. Either way the service is the same service: one
+-- | row in `/state`, one port, the same restart policy. The group answers on
+-- | the service's own exposed port, so the port is not said twice.
+type HostedGroup =
+  { compose :: String
+  , registry :: String
+  , held :: Boolean         -- as `supervise --held`
+  , tailnetRead :: Boolean  -- as `supervise --tailnet-read`
+  }
+
 data Executor
-  = Process     { cwd :: AbsPath, command :: String, env :: Array (Tuple EnvVar String) }
+  = Process     { cwd :: AbsPath, command :: String, env :: Array (Tuple EnvVar String), group :: Maybe HostedGroup }
   | Container   ContainerSpec
   | SystemdUnit { unit :: String, scope :: SystemdScope }
   | LaunchdJob  { label :: String, keepAlive :: KeepAlive, throttleSec :: Maybe Int }

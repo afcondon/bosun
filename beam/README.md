@@ -6,7 +6,7 @@ acceptance criteria: `docs/kb/plans/conformance-and-subsidiarity.md`, step 3.
 The question: can Bosun's shell be Erlang, with the existing PureScript
 lowered by purerl? **Answer: yes for `supervise`.** The real `bosun supervise`
 runs on the BEAM, reads the same YAML, and matches node on every check there
-is. Two things are unbuilt (several groups in one VM, `serve`); see the end.
+is. Several groups in one VM came on 2026-12-09 (D-B2 in `docs/DECISIONS.md`).
 
 ## Use
 
@@ -137,14 +137,15 @@ under-reports on this machine, which compresses memory.
 | Detect case, start to finish | about 95 ms | about 190 ms |
 
 One BEAM supervisor is bigger than one node supervisor. The saving comes
-only from putting several groups in one VM, which is not built: four node
-supervisors are about 165 MB, and one VM holding four groups should be near
-70 MB. The router (`serve`) is one VM of about 77 MB.
+only from putting several groups in one VM: four node supervisors are about
+165 MB, and one VM hosting four held groups measured 75 MB on the Mini,
+2026-12-09 (`process.group`; `cli/src/Bosun/CLI/Groups.purs`,
+`scripts/groups-acceptance.sh`). The router (`serve`) is one VM of about 77 MB.
 
 ## Not done
 
-- **Several groups in one VM,** and OTP supervising the group supervisors,
-  which is what would replace today's meta-supervisor on :3990.
+- **Hot code loading.** Groups hosted in one VM all restart when the VM does,
+  so a new Bosun build bounces every group at once.
 - **`serve --audit`.** `Audit.erl` is a stub that says so. (`serve` itself
   runs here since 2026-11-17: `cli/src/Bosun/CLI/Serve.erl`, built to
   `docs/SERVE-BEHAVIOURS.md`, not translated from `Serve.js`.)

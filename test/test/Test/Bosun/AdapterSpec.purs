@@ -149,6 +149,25 @@ spec = describe "Bosun.Adapters" do
               s.selectors `shouldEqual` [ Profile "tidal", Profile "full" ]
               exposureLabel (classify s.reachability) `shouldEqual` "none"
 
+    it "process.group { compose, registry, held?, tailnet-read? } declares the group the process supervises" do
+      let
+        declaring =
+          """{"services":{
+            "atlantis-supervisor":{"x-bosun":{"process":{"cwd":"/abs/bosun","command":"beam/bosun supervise --port 3994 a.yml a.json","group":{"compose":"a.yml","registry":"a.json","held":true}},"expose":[{"host":3994}]}},
+            "half-declared":{"x-bosun":{"process":{"cwd":"/abs/bosun","command":"run","group":{"compose":"a.yml"}}}},
+            "plain":{"x-bosun":{"process":{"cwd":"/abs/bosun","command":"run"}}}
+          }}"""
+        groupOf name svcs = case find (\s -> s.localName == name) svcs of
+          Just { executor: Process p } -> p.group
+          _ -> Nothing
+      case jsonParser declaring of
+        Left e -> fail ("fixture did not parse: " <> e)
+        Right j -> do
+          let svcs = ingestCompose j
+          groupOf "atlantis-supervisor" svcs `shouldEqual` Just { compose: "a.yml", registry: "a.json", held: true, tailnetRead: false }
+          groupOf "half-declared" svcs `shouldEqual` Nothing
+          groupOf "plain" svcs `shouldEqual` Nothing
+
     it "x-bosun.process { cwd, command } => a native Process executor, not a Container" do
       let
         pf = """{"services":{

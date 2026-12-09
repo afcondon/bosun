@@ -20,14 +20,14 @@ import Prelude
 import Bosun.Artifact (Artifact(..), ArtifactRef(..))
 import Bosun.Atoms (AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkGitWorkdir, mkHost, mkPort, mkRoutePath, mkServiceId, mkUrl)
 import Bosun.Edge (DepOrdering(..), Gate(..), Requirement(..))
-import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), ImageRef(..))
+import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), HostedGroup, ImageRef(..))
 import Bosun.Publish (PublishChannel(..))
 import Bosun.Reachability (Address(..), BindScope(..), Reachability(..), hostPort, noNetwork)
 import Bosun.Health (BaseRestart(..), Probe(..), RestartPolicy, defaultRestart)
 import Bosun.Selector (Selector(..))
 import Bosun.Service (RawDep, RawRoute, ServiceInstance, Source(..), mkRole)
 import Control.Alt ((<|>))
-import Data.Argonaut.Core (Json, fromString, toArray, toNumber, toObject, toString)
+import Data.Argonaut.Core (Json, fromString, toArray, toBoolean, toNumber, toObject, toString)
 import Data.Array as A
 import Data.Either (Either(..))
 import Data.Int as Int
@@ -155,7 +155,25 @@ xbosunProcess o = do
   pr <- FO.lookup "process" xb >>= toObject
   cwd <- str pr "cwd" >>= mkAbsPath
   command <- str pr "command"
-  pure (Process { cwd, command, env: envOf pr })
+  pure (Process { cwd, command, env: envOf pr, group: hostedGroupOf pr })
+
+-- | `process.group: { compose, registry, held?, tailnet-read? }`: the process
+-- | is a `bosun supervise` of that group, which a supervisor that can host
+-- | groups runs inside itself (`Bosun.Executor.HostedGroup`). Without both
+-- | paths it is not a declaration, and the service is a plain process.
+hostedGroupOf :: Object Json -> Maybe HostedGroup
+hostedGroupOf pr = do
+  declared <- FO.lookup "group" pr >>= toObject
+  compose <- str declared "compose"
+  registry <- str declared "registry"
+  pure
+    { compose
+    , registry
+    , held: flag declared "held"
+    , tailnetRead: flag declared "tailnet-read"
+    }
+  where
+  flag fields key = (FO.lookup key fields >>= toBoolean) == Just true
 
 -- | `x-bosun.static: { channel: "<one of three>", url: "<https://…>", … }` →
 -- | a `StaticCDN` executor. The `channel:` string dispatches to the
