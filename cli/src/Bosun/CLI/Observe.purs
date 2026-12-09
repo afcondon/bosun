@@ -20,7 +20,7 @@ module Bosun.CLI.Observe
 
 import Prelude
 
-import Bosun.Atoms (Host, ServiceId, unAbsPath, unHost, unPort)
+import Bosun.Atoms (Host, ServiceId, lockedHost, unAbsPath, unHost, unPort)
 import Bosun.CLI.Exec as Exec
 import Bosun.Executor (Executor(..))
 import Bosun.CLI.Groups (hostsGroups, ownPid)
@@ -112,7 +112,7 @@ observeService targets s = case effectiveProbe s of
   ProcessAlive -> do
     alive <- runEffectFn1 probePgidAliveImpl (pidPath s.id)
     pure (if alive then Running else Down)
-  p -> observe targets s.host p
+  p -> observe targets (lockedHost s.locality) p
 
 -- A service with no declared readiness probe but a listening port is observable
 -- by the port itself: a successful TCP connect is the implicit liveness signal.
@@ -182,7 +182,7 @@ observeHoldings targets svcs = do
   self <- ownPid
   pure (Map.fromFoldable (map (\s -> Tuple s.id (judgeOne self ev s)) svcs))
   where
-  isLocal s = not (isRemote (resolveTarget targets s.host))
+  isLocal s = not (isRemote (resolveTarget targets (lockedHost s.locality)))
 
   judgeOne :: Pid -> HoldingEvidence -> LooseService -> Holding
   judgeOne self ev s =

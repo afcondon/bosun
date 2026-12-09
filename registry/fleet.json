@@ -873,15 +873,14 @@
     {
       "role": "frontend",
       "port": 3082,
-      "url": "http://andrews-mac-mini:3082",
-      "startCommand": "cd /Users/andrew/work/afc-work/ShapedSteer/minard-for-nix && PORT=3082 PORTFOLIO_URL=http://127.0.0.1:3038 node server/run.js",
-      "description": "Brunel on the Mini (page and its server). Supervised by the Mini root group (fixtures/macmini-router/compose.yml, service brunel) on bosun supervise :3990.",
-      "host": "macmini",
-      "tailscaleName": "andrews-mac-mini",
+      "url": "http://localhost:3082",
+      "startCommand": "",
+      "description": "Brunel, on every machine (locality every-machine): each machine runs its own copy at :3082, supervised by its own Bosun (the Mini: macmini-router, service brunel; the MBP: the brunel group). Reach another machine's copy by its name, e.g. andrews-mac-mini:3082. startCommand is empty because a supervisor runs it, and the command differs per machine.",
       "environment": "native",
       "id": 216,
       "projectName": "Brunel",
-      "projectId": 277
+      "projectId": 277,
+      "locality": "every-machine"
     },
     {
       "role": "api",

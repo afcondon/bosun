@@ -38,7 +38,7 @@ import Prelude
 
 import Bosun.Artifact (Artifact, ArtifactConsensus(..), artifactConsensus, artifactOf)
 import Control.Alt ((<|>))
-import Bosun.Atoms (Host, RoutePath, ServiceId, mkServiceId, unAbsPath, unDomain, unPort, unProjectId, unRoutePath)
+import Bosun.Atoms (Host, Locality(..), RoutePath, lockedHost, ServiceId, mkServiceId, unAbsPath, unDomain, unPort, unProjectId, unRoutePath)
 import Bosun.Error (DeployError(..))
 import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), ExecutorMechanism, mechanism)
 import Bosun.Exposure (Exposure(..))
@@ -66,7 +66,7 @@ import Data.Tuple (Tuple(..), fst, snd, uncurry)
 -- | `82:frontend` only group via an alias entry.
 type AliasMap = Map String ServiceId
 
-type FacetKey = { host :: Maybe Host, mechanism :: ExecutorMechanism }
+type FacetKey = { locality :: Locality, mechanism :: ExecutorMechanism }
 
 data Divergence = Divergence { svc :: ServiceId, facets :: NonEmptyArray FacetKey }
 
@@ -163,7 +163,7 @@ identityOf aliases si = case Map.lookup si.localName aliases of
     Nothing -> mkServiceId si.localName
 
 facetKeyOf :: ServiceInstance -> FacetKey
-facetKeyOf si = { host: si.host, mechanism: mechanism si.executor }
+facetKeyOf si = { locality: si.locality, mechanism: mechanism si.executor }
 
 -- A facet's artifact: the DECLARED `x-bosun.artifact` if present, else derived
 -- from the executor (`artifactOf`). Declaration is authoritative — it drops the
@@ -188,12 +188,13 @@ topologyGaps aliases insts = A.mapMaybe gapFor hosts
     (insts >>= \si -> map (\r -> { path: r.path, backend: resolveName aliases r.to }) si.rawRoutes)
 
   hosts :: Array Host
-  hosts = A.nub (A.mapMaybe _.host insts)
+  hosts = A.nub (A.mapMaybe (lockedHost <<< _.locality) insts)
 
   gapFor :: Host -> Maybe TopologyDrift
   gapFor h =
     let
-      here = A.filter (\si -> si.host == Just h) insts
+      -- A service on every machine is on H too.
+      here = A.filter (\si -> si.locality == OnHost h || si.locality == OnEveryMachine) insts
       backendsHere = Set.fromFoldable (map (identityOf aliases) here)
       pathsHere = Set.fromFoldable (here >>= \si -> map _.path si.rawRoutes)
       missing = routeTable # A.filter \r ->
@@ -217,7 +218,7 @@ withinFacetConflict sid fis =
 toLoose :: AliasMap -> ServiceId -> ServiceInstance -> Array ServiceInstance -> LooseService
 toLoose aliases sid rep is =
   { id: sid
-  , host: rep.host
+  , locality: rep.locality
   , reachability: rep.reachability
   , readiness: fromMaybe NoProbe (A.find (_ /= NoProbe) (map (\si -> si.health.readiness) is))
   -- Restart is FACET-LOCAL (DECISIONS.md D-2's field table): it may differ

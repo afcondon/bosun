@@ -18,7 +18,7 @@ module Bosun.Service.Internal where
 import Prelude
 
 import Bosun.Artifact (Artifact)
-import Bosun.Atoms (Host, ProjectId, RoutePath, ServiceId)
+import Bosun.Atoms (Locality, ProjectId, RoutePath, ServiceId)
 import Bosun.Edge (DepOrdering, Requirement)
 import Bosun.Executor (Executor)
 import Bosun.Reachability (Reachability)
@@ -78,7 +78,7 @@ type ServiceInstance =
   , project   :: Maybe ProjectId
   , localName :: String
   , role      :: Role
-  , host      :: Maybe Host
+  , locality  :: Locality
   , executor  :: Executor
   , artifact  :: Maybe Artifact   -- declared `x-bosun.artifact`, if any (else reconcile derives it)
   , reachability :: Reachability
@@ -102,7 +102,7 @@ type LooseRoute = { to :: ServiceId, path :: RoutePath }
 -- | `Health` for the gate check. Not yet acyclic / closed / backed.
 type LooseService =
   { id        :: ServiceId
-  , host      :: Maybe Host
+  , locality  :: Locality
   , reachability :: Reachability
   , readiness :: Probe
   , restart   :: RestartPolicy
@@ -154,7 +154,7 @@ type ResolvedRoute = { to :: ServiceRef, path :: RoutePath }
 -- | The validated node: edges resolved to `ServiceRef`.
 type Service =
   { id        :: ServiceId
-  , host      :: Maybe Host
+  , locality  :: Locality
   , reachability :: Reachability
   , readiness :: Probe
   , deps      :: Array ResolvedDep

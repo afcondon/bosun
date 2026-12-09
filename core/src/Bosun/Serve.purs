@@ -54,7 +54,7 @@ module Bosun.Serve
 
 import Prelude
 
-import Bosun.Atoms (Host, Port, mkHost, mkPort, unAbsPath, unHost, unPort, unServiceId)
+import Bosun.Atoms (Host, Locality(..), Port, mkHost, mkPort, unAbsPath, unHost, unPort, unServiceId)
 import Bosun.Error (SdiViolation(..))
 import Bosun.Executor (Executor(..))
 import Bosun.Exposure (Exposure(..))
@@ -497,7 +497,7 @@ admit hintFor s = case mediationOf of
   admitProxy = case classify s.reachability of
     HostPort p ->
       let public = unPort p in
-      case classifyHost s.host of
+      case classifyHost s.locality of
         Left host ->
           Redir { serviceId: sid, publicPort: public, host, target: redirectTarget host public }
         Right _ -> case s.launch.executor of
@@ -533,7 +533,7 @@ admit hintFor s = case mediationOf of
 
   -- A brokered service on ANOTHER machine is still a redirect: we cannot spawn
   -- it here, and the honest answer to "where is it" is already the 421 target.
-  admitBroker = case classifyHost s.host of
+  admitBroker = case classifyHost s.locality of
     Left host -> case classify s.reachability of
       HostPort p ->
         let public = unPort p
@@ -654,13 +654,14 @@ portProbe scheme declared actual
   | scheme == Just "udp" = NoProbe
   | otherwise = TcpConnect (fromMaybe declared (mkPort actual))
 
--- | Local (this machine) vs remote: `mbp` and host-less are local; any other
--- | host is remote, returned by name for the redirect.
-classifyHost :: Maybe Host -> Either String Unit
-classifyHost mh = case map unHost mh of
-  Nothing -> Right unit
-  Just "mbp" -> Right unit
-  Just other -> Left other
+-- | Local (this machine) vs remote: `mbp` is local, and so is a service on
+-- | every machine, whose copy here is this machine's own; it is never
+-- | redirected. Any other host is remote, returned by name for the redirect.
+classifyHost :: Locality -> Either String Unit
+classifyHost = case _ of
+  OnEveryMachine -> Right unit
+  OnHost h | unHost h == "mbp" -> Right unit
+  OnHost h -> Left (unHost h)
 
 -- | Where a remote service actually lives, as a tailnet URL on the same port.
 -- | The host's network address comes from the shared target table

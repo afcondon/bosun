@@ -30,7 +30,7 @@ import Bosun.Adapters.Registry (ingestRegistry)
 import Bosun.Protocol.State (printGroup)
 import Bosun.Apply (Command(..), applyScript, downScript)
 import Bosun.ProcessTitle (GroupName, groupOfComposePath)
-import Bosun.Atoms (Host, ServiceId, mkServiceId, unAbsPath, unServiceId)
+import Bosun.Atoms (Locality(..), lockedHost, Host, ServiceId, mkServiceId, unAbsPath, unServiceId)
 import Bosun.CLI.Exec (execLine)
 import Bosun.CLI.IO (readJsonFile, readYamlFile)
 import Bosun.CLI.Resident (Resident, accepted, refused, runResidentFor)
@@ -192,7 +192,7 @@ serviceNames vd =
 containerHost :: ValidatedDeployment -> Maybe Host
 containerHost vd =
   case A.find (\svc -> mechanism svc.launch.executor == MechContainer) services of
-    Just svc -> svc.host
+    Just svc -> lockedHost svc.locality
     Nothing -> Nothing
   where
   services = A.fromFoldable (Map.values (unValidatedDeployment vd).services)

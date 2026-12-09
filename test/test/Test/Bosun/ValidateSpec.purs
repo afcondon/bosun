@@ -6,7 +6,7 @@ module Test.Bosun.ValidateSpec where
 
 import Prelude
 
-import Bosun.Atoms (Port, mkHost, mkPort, mkRoutePath, mkServiceId)
+import Bosun.Atoms (Locality(..), lockedHost, Port, mkHost, mkPort, mkRoutePath, mkServiceId)
 import Bosun.Edge (Gate(..), Requirement(..))
 import Bosun.Error (DeployError(..))
 import Bosun.Executor (Executor(..))
@@ -28,7 +28,7 @@ import Test.Spec.Assertions (fail, shouldEqual)
 leaf :: String -> LooseService
 leaf name =
   { id: mkServiceId name
-  , host: Nothing
+  , locality: OnEveryMachine
   , reachability: noNetwork
   , readiness: NoProbe
   , restart: defaultRestart
@@ -103,13 +103,13 @@ spec = describe "Bosun.Validate" do
       any isDangling (errsOf (validate (mkDeployment [ fe ]))) `shouldEqual` true
 
     it "B3 port collision (same host:port) -> PortCollision" do
-      let s1 = (leaf "s1") { host = Just (mkHost "mbp"), reachability = hostPort (port_ 3000) }
-          s2 = (leaf "s2") { host = Just (mkHost "mbp"), reachability = hostPort (port_ 3000) }
+      let s1 = (leaf "s1") { locality = OnHost (mkHost "mbp"), reachability = hostPort (port_ 3000) }
+          s2 = (leaf "s2") { locality = OnHost (mkHost "mbp"), reachability = hostPort (port_ 3000) }
       any isPortCollision (errsOf (validate (mkDeployment [ s1, s2 ]))) `shouldEqual` true
 
     it "B3' same port, DIFFERENT host -> NOT a collision (facets, A8)" do
-      let s1 = (leaf "s1") { host = Just (mkHost "mbp"), reachability = hostPort (port_ 3000) }
-          s2 = (leaf "s2") { host = Just (mkHost "macmini"), reachability = hostPort (port_ 3000) }
+      let s1 = (leaf "s1") { locality = OnHost (mkHost "mbp"), reachability = hostPort (port_ 3000) }
+          s2 = (leaf "s2") { locality = OnHost (mkHost "macmini"), reachability = hostPort (port_ 3000) }
       any isPortCollision (errsOf (validate (mkDeployment [ s1, s2 ]))) `shouldEqual` false
 
     it "B4 selector not closed under Requires -> SelectorNotClosed" do

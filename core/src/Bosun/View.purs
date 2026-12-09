@@ -20,7 +20,7 @@ module Bosun.View (module Bosun.View, module Bosun.Protocol) where
 
 import Prelude
 
-import Bosun.Atoms (mkServiceId, unAbsPath, unDomain, unEnvVar, unGitWorkdir, unHost, unPort, unProjectId, unRoutePath, unServiceId, unUrl)
+import Bosun.Atoms (mkServiceId, renderLocality, unAbsPath, unDomain, unEnvVar, unGitWorkdir, unHost, unPort, unProjectId, unRoutePath, unServiceId, unUrl)
 import Bosun.Edge (DepOrdering(..), Gate(..), Requirement(..))
 import Bosun.Error (DeployError(..), SdiViolation(..))
 import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), ExecutorMechanism(..), ImageRef(..), RemoteVia(..), SystemdScope(..), mechanism)
@@ -176,7 +176,7 @@ serviceInstanceView si =
   , project: map unProjectId si.project
   , localName: si.localName
   , role: unRole si.role
-  , host: map unHost si.host
+  , host: Just (renderLocality si.locality)
   , place: placePath si
   , executor: executorView si.executor
   , exposure: exposureLabel (classify si.reachability)
@@ -197,10 +197,10 @@ serviceInstanceView si =
 placePath :: ServiceInstance -> Array String
 placePath si = case Map.lookup "place" si.extra >>= toString of
   Just s -> split (Pattern "/") s
-  Nothing -> maybe [] (\h -> [ h ]) (map unHost si.host)
+  Nothing -> [ renderLocality si.locality ]
 
 facetView :: FacetKey -> FacetView
-facetView fk = { host: map unHost fk.host, mechanism: mechanismLabel fk.mechanism }
+facetView fk = { host: Just (renderLocality fk.locality), mechanism: mechanismLabel fk.mechanism }
 
 divergenceView :: Divergence -> DivergenceView
 divergenceView (Divergence d) = { svc: unServiceId d.svc, facets: map facetView (NEA.toArray d.facets) }
@@ -225,7 +225,7 @@ conflictView = case _ of
 svcView :: Service -> SvcView
 svcView s =
   { id: unServiceId s.id
-  , host: map unHost s.host
+  , host: Just (renderLocality s.locality)
   , exposure: exposureLabel (classify s.reachability)
   , deps: map (unServiceId <<< unServiceRef <<< _.to) s.deps
   , selectors: map selectorLabel s.selectors

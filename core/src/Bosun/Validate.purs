@@ -26,7 +26,7 @@ import Bosun.Executor (Executor(..))
 import Bosun.Publish (ChannelKey, PublishChannel, channelKey)
 import Bosun.Reachability (Address(..), BindScope(..), addresses)
 import Bosun.Health (Probe(..))
-import Bosun.Atoms (Host, Port, ServiceId, Url, unServiceId)
+import Bosun.Atoms (Host, Locality(..), Port, ServiceId, Url, lockedHost, unServiceId)
 import Bosun.Selector (Selector)
 import Bosun.Service.Internal
   ( Deployment, LooseDep, LooseService, Service, ServiceRef, ValidatedDeployment
@@ -112,7 +112,7 @@ validate dep =
   resolveNode :: LooseService -> Service
   resolveNode s =
     { id: s.id
-    , host: s.host
+    , locality: s.locality
     , reachability: s.reachability
     , readiness: s.readiness
     , deps: s.deps # A.mapMaybe \d ->
@@ -134,7 +134,7 @@ checkDangling ids s = s.deps # A.mapMaybe \d ->
 
 -- B3 — PortCollision. Group host-published-listener claims by (host, port);
 -- >1 distinct service = collision. Different hosts are fine (that is A8's
--- facets). Host-less claims are skipped (we cannot name the colliding host).
+-- facets).
 --
 -- SCOPE-AWARE (ADDRESS-TYPE §8): the old check matched a single `HostPort`
 -- per service. Now `reachability` is a SET, so a service contributes a claim
@@ -144,13 +144,25 @@ checkDangling ids s = s.deps # A.mapMaybe \d ->
 checkCollisions :: Array LooseService -> Array DeployError
 checkCollisions svcs =
   let
+    -- A service on every machine claims its ports on every machine this
+    -- deployment names, so it collides with anything locked to one of them on
+    -- the same port, and with another every-machine service on it.
+    hosts :: Array Host
+    hosts = A.nub (A.mapMaybe (lockedHost <<< _.locality) svcs)
     claims :: Array (Tuple (Tuple Host Port) ServiceId)
-    claims = svcs >>= \s -> case s.host of
-      Nothing -> []
-      Just h ->
-        A.fromFoldable (addresses s.reachability) # A.mapMaybe \a -> case a of
-          Listening { bind, port } | publishedToHost bind -> Just (Tuple (Tuple h port) s.id)
+    claims = svcs >>= \s ->
+      let
+        on = case s.locality of
+          OnHost h -> [ h ]
+          OnEveryMachine -> hosts
+        ports = A.fromFoldable (addresses s.reachability) # A.mapMaybe \a -> case a of
+          Listening { bind, port } | publishedToHost bind -> Just port
           _ -> Nothing
+      in
+        do
+          h <- on
+          p <- ports
+          pure (Tuple (Tuple h p) s.id)
     grouped :: Map (Tuple Host Port) (Array ServiceId)
     grouped = foldr (\(Tuple k sid) -> Map.insertWith (<>) k [ sid ]) Map.empty claims
   in

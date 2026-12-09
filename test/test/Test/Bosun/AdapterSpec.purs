@@ -9,7 +9,7 @@ import Bosun.Adapters.Registry (ingestRegistry, registryClaims, registryHints)
 import Bosun.Adapters.StartCommand (parseStartCommand)
 import Bosun.Adapters.Targets (ingestTargets)
 import Bosun.Artifact (Artifact(..), ArtifactRef(..))
-import Bosun.Atoms (mkEnvVar, mkHost, unAbsPath, unProjectId)
+import Bosun.Atoms (Locality(..), mkEnvVar, mkHost, unAbsPath, unProjectId)
 import Bosun.Executor (Executor(..), ExecutorMechanism(..), mechanism)
 import Bosun.Health (BaseRestart(..), Probe(..))
 import Bosun.Reachability (classify)
@@ -60,6 +60,31 @@ spec = describe "Bosun.Adapters" do
           {"role":"frontend","projectId":82,"projectName":"tilted-radio","port":3013,"host":"mbp","startCommand":"cd /x && npx serve"},
           {"role":"api","projectId":"minard","projectName":"minard","port":3000,"host":"mbp","startCommand":""}
         ]}"""
+      locFixture =
+        """{"servers":[
+          {"role":"api","projectId":121,"projectName":"marginalia","port":3100,"host":"macmini","startCommand":""},
+          {"role":"frontend","projectId":336,"projectName":"brunel","port":3082,"locality":"every-machine","startCommand":""}
+        ]}"""
+      badLocFixture =
+        """{"servers":[
+          {"role":"a","projectName":"both","port":1,"host":"mbp","locality":"every-machine"},
+          {"role":"b","projectName":"neither","port":2},
+          {"role":"c","projectName":"unknown","port":3,"locality":"some-machines"}
+        ]}"""
+
+    it "reads where a row runs: a host locks it there; locality every-machine puts it everywhere" do
+      case jsonParser locFixture of
+        Left e -> fail ("fixture did not parse: " <> e)
+        Right j -> do
+          let svcs = ingestRegistry j
+          map _.localName svcs `shouldEqual` [ "marginalia", "brunel" ]
+          map _.locality svcs `shouldEqual` [ OnHost (mkHost "macmini"), OnEveryMachine ]
+          map (exposureLabel <<< classify <<< _.reachability) svcs `shouldEqual` [ "host:3100", "host:3082" ]
+
+    it "a row naming both a host and every-machine, neither, or an unknown locality is not read" do
+      case jsonParser badLocFixture of
+        Left e -> fail ("fixture did not parse: " <> e)
+        Right j -> length (ingestRegistry j) `shouldEqual` 0
 
     it "decodes each server row into a ServiceInstance" do
       case jsonParser fixture of

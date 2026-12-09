@@ -424,10 +424,10 @@ superviseDiff old new =
 
   -- The restart signature: everything that determines the actual launched
   -- process. `launch` (executor cwd/command/env for a Process, or the container
-  -- spec) and `host` (which machine / ssh target). All `Eq`, so this is a plain
+  -- spec) and `locality` (which machine / ssh target). All `Eq`, so this is a plain
   -- structural comparison — no bespoke Show/serialisation to drift.
   sameProcess o n =
-    { host: o.host, launch: o.launch } == { host: n.host, launch: n.launch }
+    { locality: o.locality, launch: o.launch } == { locality: n.locality, launch: n.launch }
 
 -- | Drop launch memory for a set of services — the counterpart to
 -- | `recordLaunches`, used on hot-reload for the `removed`/`changed` services so

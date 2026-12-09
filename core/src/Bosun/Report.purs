@@ -31,7 +31,7 @@ module Bosun.Report
 import Prelude
 
 import Bosun.Apply (Command(..), StagedCommand)
-import Bosun.Atoms (Host, ServiceId, unEnvVar, unHost, unPort, unRoutePath, unServiceId, unUrl)
+import Bosun.Atoms (Host, ServiceId, renderLocality, unEnvVar, unHost, unPort, unRoutePath, unServiceId, unUrl)
 import Bosun.Edge (Gate)
 import Bosun.Error (DeployError(..), SdiViolation(..))
 import Bosun.Health (Probe(..))
@@ -340,10 +340,7 @@ idList :: NEA.NonEmptyArray ServiceId -> String
 idList = intercalate ", " <<< map unServiceId <<< NEA.toArray
 
 facetLabel :: FacetKey -> String
-facetLabel k = "(" <> hostLabel k.host <> ", " <> show k.mechanism <> ")"
-
-hostLabel :: Maybe Host -> String
-hostLabel = maybe "?" unHost
+facetLabel k = "(" <> renderLocality k.locality <> ", " <> show k.mechanism <> ")"
 
 gateLabel :: Gate -> String
 gateLabel = show

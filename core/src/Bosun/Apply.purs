@@ -26,7 +26,7 @@ module Bosun.Apply
 import Prelude
 
 import Bosun.Artifact (Artifact(..), ArtifactRef(..))
-import Bosun.Atoms (EnvVar, Port, ServiceId, unAbsPath, unEnvVar, unPort, unServiceId)
+import Bosun.Atoms (EnvVar, Port, ServiceId, lockedHost, unAbsPath, unEnvVar, unPort, unServiceId)
 import Bosun.Executor (Executor(..), HostedGroup)
 import Bosun.Plan (Change(..), Plan, changeRef, planSteps)
 import Bosun.ProcessTitle (GroupName, processTitle, titledCommand, titledEnv)
@@ -146,7 +146,7 @@ commandIn :: Maybe GroupName -> TargetMap -> Change -> Service -> Maybe Command
 commandIn group tmap change svc = map (wrap target) (raw change)
   where
   name = svc.launch.localName
-  target = resolveTarget tmap svc.host
+  target = resolveTarget tmap (lockedHost svc.locality)
 
   -- The container substrate's compose CLI for THIS host's platform
   -- (`docker compose` / `podman compose` / …) — selected by the resolved
@@ -255,7 +255,7 @@ publishCommands tmap change svc = case change of
   Restart _ _ -> funnel
   _ -> []
   where
-  target = resolveTarget tmap svc.host
+  target = resolveTarget tmap (lockedHost svc.locality)
   addrs = A.fromFoldable (addresses svc.reachability)
   published = A.any isPublished addrs
   listenPort = A.head (A.mapMaybe listenPortOf addrs)

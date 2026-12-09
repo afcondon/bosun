@@ -18,7 +18,7 @@ module Bosun.Adapters.Compose (ingestCompose) where
 import Prelude
 
 import Bosun.Artifact (Artifact(..), ArtifactRef(..))
-import Bosun.Atoms (AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkGitWorkdir, mkHost, mkPort, mkRoutePath, mkServiceId, mkUrl)
+import Bosun.Atoms (AbsPath, EnvVar, Locality(..), Port, mkAbsPath, mkDomain, mkEnvVar, mkGitWorkdir, mkHost, mkPort, mkRoutePath, mkServiceId, mkUrl)
 import Bosun.Edge (DepOrdering(..), Gate(..), Requirement(..))
 import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), HostedGroup, ImageRef(..))
 import Bosun.Publish (PublishChannel(..))
@@ -55,7 +55,7 @@ decodeService name sj = do
     , project: Nothing
     , localName: name
     , role: mkRole (roleFromName name)
-    , host: Just (mkHost (placeHost o))   -- finest placement level (x-bosun.place last, else x-bosun.host, else default)
+    , locality: OnHost (mkHost (placeHost o))   -- finest placement level (x-bosun.place last, else x-bosun.host, else default)
     , executor: executorOf name o
     , artifact: xbosunArtifact o   -- declared `x-bosun.artifact` (else reconcile derives it)
     , reachability: fromMaybe (maybe noNetwork hostPort (publishPort o)) (xbosunExpose o)

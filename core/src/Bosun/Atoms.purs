@@ -16,6 +16,7 @@ module Bosun.Atoms
   , ProjectId, mkProjectId, unProjectId
   , ServiceId, mkServiceId, unServiceId
   , Host, mkHost, unHost
+  , Locality(..), lockedHost, renderLocality
   ) where
 
 import Prelude
@@ -167,3 +168,44 @@ mkHost = Host
 
 unHost :: Host -> String
 unHost (Host s) = s
+
+-- | WHERE a service is meant to run: a declared property of the service, not a
+-- | fact about one instance of it (Andrew, 2026-12-09).
+-- |
+-- | - `OnHost h`: locked to one machine. Every other machine reaches it there,
+-- |   which is why `bosun serve` elsewhere answers its port with a redirect
+-- |   (Marginalia on the Mini, Atlantis on the MBP).
+-- | - `OnEveryMachine`: every machine runs its own copy, on the same port, and
+-- |   another machine's copy is reached by that machine's name. Nothing is ever
+-- |   redirected for it (Bosun itself, Brunel).
+-- |
+-- | An open sum by intent: service groups, pools and cluster-provisioned
+-- | placement are expected later and will be cases here, so the compiler names
+-- | every site that has to learn them. Not built until something needs them.
+-- |
+-- | Not to be confused with the failure-domain path proposed in
+-- | `docs/PLACEMENT-TYPE.md`, which says where an instance IS; this says where a
+-- | service is meant to BE.
+data Locality = OnHost Host | OnEveryMachine
+
+derive instance Eq Locality
+derive instance Ord Locality
+
+instance Show Locality where
+  show = case _ of
+    OnHost h -> "(OnHost " <> show h <> ")"
+    OnEveryMachine -> "OnEveryMachine"
+
+-- | The one machine a service is locked to, if it is locked to one. For a
+-- | service on every machine this is `Nothing`, which every consumer of a host
+-- | already reads as "here": on any machine, its instance is the local one.
+lockedHost :: Locality -> Maybe Host
+lockedHost = case _ of
+  OnHost h -> Just h
+  OnEveryMachine -> Nothing
+
+-- | How a locality is written: a host's own name, or `every-machine`.
+renderLocality :: Locality -> String
+renderLocality = case _ of
+  OnHost h -> unHost h
+  OnEveryMachine -> "every-machine"

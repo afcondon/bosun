@@ -17,7 +17,7 @@ module Bosun.Adapters.Registry (ingestRegistry, RegistryClaim, registryClaims, r
 import Prelude
 
 import Bosun.Adapters.StartCommand (parseStartCommand)
-import Bosun.Atoms (AbsPath, mkAbsPath, mkHost, mkPort, mkProjectId)
+import Bosun.Atoms (AbsPath, Locality(..), mkAbsPath, mkHost, mkPort, mkProjectId)
 import Bosun.Reachability (BindScope(..), hostPort, listening, noNetwork, unixSocket)
 import Bosun.Health (BaseRestart(..), Probe(..), defaultRestart)
 import Bosun.Serve (ServeHint, readMediation)
@@ -42,16 +42,16 @@ decodeRow :: Json -> Maybe ServiceInstance
 decodeRow j = do
   o <- toObject j
   role <- str o "role"
+  locality <- localityOf o
   let
     portM = int o "port"
-    hostM = map mkHost (str o "host")
-    -- §8: a registry row names its host, so a listener binds that specific
-    -- interface (`HostIface host`), not all interfaces. Falls back to a bare
-    -- host-published port when the row has no host.
+    -- §8: a row locked to a host binds that host's interface (`HostIface
+    -- host`), not all interfaces. A service on every machine binds its port on
+    -- whichever machine it runs.
     reach = case portM >>= mkPort of
-      Just p -> case hostM of
-        Just h -> listening (HostIface h) p
-        Nothing -> hostPort p
+      Just p -> case locality of
+        OnHost h -> listening (HostIface h) p
+        OnEveryMachine -> hostPort p
       -- A row with no port can still SAY where it is. `unix:///path/to.sock` is
       -- how the socket daemons are addressed (es9-daemon, the fh2 daemon), and
       -- without reading it they ingest as `noNetwork` — startable, but with no
@@ -64,7 +64,7 @@ decodeRow j = do
     , project: map mkProjectId (projectRef o)
     , localName: fromMaybe role (str o "projectName")
     , role: mkRole role
-    , host: hostM
+    , locality
     , executor: parseStartCommand (fromMaybe "" (str o "startCommand"))
     , artifact: Nothing
     , reachability: reach
@@ -79,6 +79,19 @@ decodeRow j = do
     , selectors: []
     , extra: Map.empty
     }
+
+-- | Where a row's service is meant to run (`Bosun.Atoms.Locality`).
+-- |
+-- | `"locality": "every-machine"` puts it on every machine, and then the row
+-- | names no `host`: a row saying both would be saying two things. Otherwise
+-- | the row's `host` locks it to that machine, as every row did before
+-- | locality existed. A row with neither, or with a locality this does not
+-- | know, places nothing and is not read, as a row with no `role` is not.
+localityOf :: Object Json -> Maybe Locality
+localityOf o = case str o "locality", str o "host" of
+  Just "every-machine", Nothing -> Just OnEveryMachine
+  Nothing, Just h -> Just (OnHost (mkHost h))
+  _, _ -> Nothing
 
 -- | What one registry ROW claims: the canonical id it will be filed under, and
 -- | the public port it asks for.

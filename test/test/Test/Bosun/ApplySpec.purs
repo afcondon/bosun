@@ -11,7 +11,7 @@ import Prelude
 import Bosun.Apply (Command(..), applyScript, downScript)
 import Bosun.ProcessTitle (mkGroupName)
 import Bosun.Artifact (Artifact(..), mkRef)
-import Bosun.Atoms (AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkHost, mkPort, mkServiceId)
+import Bosun.Atoms (Locality(..), lockedHost, AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkHost, mkPort, mkServiceId)
 import Bosun.Reachability (Address(..), BindScope(..), Reachability(..), hostPort)
 import Bosun.Target (defaultTargets)
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
@@ -50,7 +50,7 @@ procLeafEnv name cwd cmd env =
 containerLeaf :: String -> String -> LooseService
 containerLeaf name host =
   (leaf name)
-    { host = Just (mkHost host)
+    { locality = OnHost (mkHost host)
     , launch =
         { executor: Container (ContainerSpec { source: Left (ImageRef name), internalPort: Nothing, publish: Nothing })
         , localName: name
@@ -63,7 +63,7 @@ containerLeaf name host =
 sourceBuildLeaf :: String -> String -> String -> LooseService
 sourceBuildLeaf name host ctx =
   (leaf name)
-    { host = Just (mkHost host)
+    { locality = OnHost (mkHost host)
     , launch =
         { executor: Container (ContainerSpec { source: Left (ImageRef name), internalPort: Nothing, publish: Nothing })
         , localName: name
@@ -222,7 +222,7 @@ spec = describe "Bosun.Apply" do
         _ -> fail "expected a plain Shell launch"
 
     it "on another machine it is the plain process over ssh, never hosted here" do
-      case commandsOf (mkDeployment [ groupLeaf { host = Just (mkHost "macmini") } ]) of
+      case commandsOf (mkDeployment [ groupLeaf { locality = OnHost (mkHost "macmini") } ]) of
         [ Ssh _ (Shell _) ] -> pure unit
         _ -> fail "expected the plain launch, ssh-wrapped"
 

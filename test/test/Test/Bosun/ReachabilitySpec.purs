@@ -12,7 +12,7 @@ module Test.Bosun.ReachabilitySpec where
 
 import Prelude
 
-import Bosun.Atoms (Host, Port, mkHost, mkPort, mkServiceId)
+import Bosun.Atoms (Locality(..), lockedHost, Host, Port, mkHost, mkPort, mkServiceId)
 import Bosun.Error (DeployError(..))
 import Bosun.Executor (Executor(..))
 import Bosun.Health (Probe(..), defaultRestart)
@@ -50,7 +50,7 @@ isPortCollision = case _ of
 leaf :: String -> LooseService
 leaf name =
   { id: mkServiceId name
-  , host: Nothing
+  , locality: OnEveryMachine
   , reachability: noNetwork
   , readiness: NoProbe
   , restart: defaultRestart
@@ -63,7 +63,7 @@ leaf name =
 -- a service publishing several host ports — unrepresentable under old `Exposure`
 publishing :: String -> Host -> Array Port -> LooseService
 publishing name h ports = (leaf name)
-  { host = Just h
+  { locality = OnHost h
   , reachability = Reachability (Set.fromFoldable (map (\p -> Listening { bind: AllIfaces, port: p }) ports))
   }
 
@@ -129,6 +129,25 @@ spec = describe "Bosun.Reachability" do
       -- consistent with the OLD InternalPort (which never collided); the richer
       -- type now makes a same-host loopback contention FIXABLE, but that is a
       -- pre-existing imprecision, deliberately not changed here.
-      let a = (leaf "a") { host = Just mbp, reachability = loopbackPort (port_ 9000) }
-          b = (leaf "b") { host = Just mbp, reachability = loopbackPort (port_ 9000) }
+      let a = (leaf "a") { locality = OnHost mbp, reachability = loopbackPort (port_ 9000) }
+          b = (leaf "b") { locality = OnHost mbp, reachability = loopbackPort (port_ 9000) }
       any isPortCollision (errsOf (validate (mkDeployment [ a, b ]))) `shouldEqual` false
+
+  describe "a service on every machine claims its port on every machine" do
+    let mbp = mkHost "mbp"
+        mini = mkHost "macmini"
+        everywhere name p = (leaf name) { locality = OnEveryMachine, reachability = hostPort (port_ p) }
+    it "it collides with a service locked to any machine on the same port (the :3082 double claim)" do
+      let a = everywhere "brunel" 3082
+          b = publishing "other" mini [ port_ 3082 ]
+          c = publishing "unrelated" mbp [ port_ 4000 ]
+      any isPortCollision (errsOf (validate (mkDeployment [ a, b, c ]))) `shouldEqual` true
+    it "and not with one on another port" do
+      let a = everywhere "brunel" 3082
+          b = publishing "other" mini [ port_ 3083 ]
+      any isPortCollision (errsOf (validate (mkDeployment [ a, b ]))) `shouldEqual` false
+    it "two every-machine services on one port collide wherever the deployment names a machine" do
+      let a = everywhere "a" 3082
+          b = everywhere "b" 3082
+          c = publishing "c" mbp [ port_ 4000 ]
+      any isPortCollision (errsOf (validate (mkDeployment [ a, b, c ]))) `shouldEqual` true

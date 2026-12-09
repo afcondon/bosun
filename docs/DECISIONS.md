@@ -446,6 +446,52 @@ for exactly these.
 
 ---
 
+## D-B3 — Where a service runs is a declared locality: one machine, or every machine
+
+**Date.** 2026-12-09.
+
+**Context.** A service's host was `Maybe Host`, and a registry row could only
+say one thing about it: `host: <name>`. Brunel runs on every machine (it
+watches its own machine's Nix store), and its row (216) said `host: macmini`.
+So the MBP's `bosun serve` bound :3082 to answer it with a 421 to the Mini,
+and took the port the MBP's own Brunel needs. Andrew: some services are per
+machine, some are locked to one machine, and later some will be in service
+groups or cluster-provisioned; every likely combination should be
+expressible, but they need not all be built at once.
+
+**Decision.** `Bosun.Atoms.Locality = OnHost Host | OnEveryMachine` replaces
+`host :: Maybe Host` on `ServiceInstance`, `LooseService` and `Service`.
+- A registry row says `"locality": "every-machine"` and names no `host`; a row
+  with a `host` is locked to it, as every row was before. A row saying both,
+  neither, or an unknown locality is not read.
+- `bosun serve` never redirects a service on every machine: its copy here is
+  this machine's own (`classifyHost`). With an empty `startCommand` it is a
+  reservation, because a supervisor runs it.
+- A service on every machine claims its ports on every machine the deployment
+  names, so `validate` reports it colliding with anything locked to one of
+  them on the same port.
+- Wherever a single target is needed (apply, observe, docker), `lockedHost`
+  gives `Nothing` for every machine, which those sites already read as "here".
+- The view projects a locality as the host's name or `every-machine`.
+
+The type is deliberately open: service groups, pools and cluster placement are
+expected cases that are not built. Adding one is a new constructor, and the
+compiler lists every site that must learn it. It is called locality, not
+placement, because `docs/PLACEMENT-TYPE.md` proposes `Placement` for the
+failure-domain path of an instance, which says where an instance is; locality
+says where a service is meant to be.
+
+**Consequences.**
+- Row 216 is Brunel on every machine. The MBP's serve plan changes in that one
+  row: :3082 goes from a 421 to a reservation.
+- Compose services are always `OnHost`: a group's compose file is already
+  per machine. Saying `every-machine` in compose is not built.
+- Not yet done: Brunel has two shapes (a group of its own on the MBP, a
+  root-group service on the Mini). The registry ids, merge and permissions
+  work from `bosun-registry-known-issues` is separate and still open.
+
+---
+
 ## Still open (deferred, not blocking)
 
 - **E10** — the full EdgeKind × tool *fidelity matrix* (which requirement

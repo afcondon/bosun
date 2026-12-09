@@ -8,7 +8,7 @@ module Test.Bosun.ReconcileSpec where
 
 import Prelude
 
-import Bosun.Atoms (AbsPath, Port, RoutePath, ServiceId, mkAbsPath, mkHost, mkPort, mkProjectId, mkRoutePath, mkServiceId)
+import Bosun.Atoms (Locality(..), lockedHost, AbsPath, Port, RoutePath, ServiceId, mkAbsPath, mkHost, mkPort, mkProjectId, mkRoutePath, mkServiceId)
 import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), ImageRef(..))
 import Bosun.Reachability (hostPort, noNetwork)
 import Bosun.Health (BaseRestart(..), Probe(..))
@@ -38,7 +38,7 @@ inst =
   , project: Nothing
   , localName: "svc"
   , role: mkRole "frontend"
-  , host: Just (mkHost "mbp")
+  , locality: OnHost (mkHost "mbp")
   , executor: Unmanaged "svc"
   , artifact: Nothing
   , reachability: noNetwork
@@ -65,7 +65,7 @@ tiltedRegistry = inst
   , project = Just (mkProjectId "82")
   , localName = "psd3-tilted-radio"
   , role = mkRole "frontend"
-  , host = Just (mkHost "mbp")
+  , locality = OnHost (mkHost "mbp")
   , executor = Process { cwd: absPath "/Users/afc/work/afc-work/purescript-hylograph-showcases/psd3-tilted-radio", command: "npx serve", env: [], group: Nothing }
   , reachability = hostPort (port_ 3013)
   }
@@ -77,7 +77,7 @@ tiltedCompose = inst
   , project = Nothing
   , localName = "tidal-frontend"
   , role = mkRole "frontend"
-  , host = Just (mkHost "macmini")
+  , locality = OnHost (mkHost "macmini")
   , executor = container "tidal-frontend"
   , reachability = noNetwork
   }
@@ -106,7 +106,7 @@ spec = describe "Bosun.Reconcile" do
         , project = Just (mkProjectId "poly")
         , localName = "polyglot-website"
         , role = mkRole "website"
-        , host = Just (mkHost "mbp")
+        , locality = OnHost (mkHost "mbp")
         , executor = Process { cwd: absPath "/Users/afc/work/afc-work/polyglot-deploy", command: "static-httpd -root site/polyglot/public -port 3040", env: [], group: Nothing }
         , reachability = hostPort (port_ 3040)
         }
@@ -115,7 +115,7 @@ spec = describe "Bosun.Reconcile" do
         , project = Nothing
         , localName = "website"
         , role = mkRole "website"
-        , host = Just (mkHost "macmini")
+        , locality = OnHost (mkHost "macmini")
         , executor = buildCtx "../purescript-polyglot/site/website"
         , reachability = noNetwork
         }
@@ -128,9 +128,9 @@ spec = describe "Bosun.Reconcile" do
       route to path = { to, path: mkRoutePath path }
       -- an edge declaring its route table; backends keyed by bare localName
       edgeOn host_ = inst
-        { source = FromCompose, localName = "edge", role = mkRole "edge", host = Just (mkHost host_)
+        { source = FromCompose, localName = "edge", role = mkRole "edge", locality = OnHost (mkHost host_)
         , rawRoutes = [ route "website" "/", route "ee-backend" "/ee" ] }
-      backend nm host_ = inst { localName = nm, role = mkRole nm, host = Just (mkHost host_) }
+      backend nm host_ = inst { localName = nm, role = mkRole nm, locality = OnHost (mkHost host_) }
 
     it "host running routed backends with no co-located edge => 1 TopologyDrift" do
       let
@@ -152,7 +152,7 @@ spec = describe "Bosun.Reconcile" do
         -- ee-backend has a route; a plain unrouted service on mbp must NOT flag
         r = reconcile Map.empty
           [ edgeOn "macmini", backend "ee-backend" "macmini"
-          , inst { localName = "loner", role = mkRole "loner", host = Just (mkHost "mbp") } ]
+          , inst { localName = "loner", role = mkRole "loner", locality = OnHost (mkHost "mbp") } ]
       length r.topologyDrift `shouldEqual` 0
 
     it "renders the gap under EDGE MISSING" do

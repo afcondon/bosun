@@ -13,7 +13,7 @@ module Test.Bosun.PBTSpec where
 
 import Prelude
 
-import Bosun.Atoms (AbsPath, ServiceId, mkAbsPath, mkHost, unPort, unServiceId)
+import Bosun.Atoms (Locality(..), lockedHost, AbsPath, ServiceId, mkAbsPath, mkHost, unPort, unServiceId)
 import Bosun.Edge (Requirement(..), Gate(..))
 import Bosun.Error (DeployError)
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
@@ -65,7 +65,7 @@ genLegal minN = do
     -- else s0 would gain a self-dep (cycle) and a dep on "s-1" (dangling).
     targets <- if i == 0 then pure [] else genSubset (range 0 (i - 1))
     pure ((leaf ("s" <> show i))
-      { host = Just (mkHost "gen")
+      { locality = OnHost (mkHost "gen")
       , reachability = hostPort (port_ (3000 + i))
       , readiness = TcpConnect (port_ (4000 + i))
       , deps = map (\j -> requiresGate OnReady ("s" <> show j)) targets
@@ -99,7 +99,7 @@ injectDangle = modifyService 0 (addDep (requires "ghost-zzz"))
 injectCollide :: Deployment -> Deployment
 injectCollide = modifyService 0 collide <<< modifyService 1 collide
   where
-  collide s = s { host = Just (mkHost "collide"), reachability = hostPort (port_ 9999) }
+  collide s = s { locality = OnHost (mkHost "collide"), reachability = hostPort (port_ 9999) }
 
 -- s0 Requires(OnReady) s1, but s1's readiness is stripped ⇒ UncheckableGate  (needs minN = 2)
 injectDropGatedProbe :: Deployment -> Deployment
@@ -165,7 +165,7 @@ serveSvc i = build <$> chooseInt 0 5
   name = "s" <> show i
   port = 3000 + i
   proc h cmd = (leaf name)
-    { host = Just (mkHost h)
+    { locality = OnHost (mkHost h)
     , reachability = hostPort (port_ port)
     , launch = { executor: Process { cwd: absPath ("/srv/" <> name), command: cmd, env: [], group: Nothing }, localName: name, artifact: Nothing }
     }
@@ -173,10 +173,10 @@ serveSvc i = build <$> chooseInt 0 5
     0 -> proc "mbp" ("run -p " <> show port)                 -- ADMIT (local, port in cmd)
     1 -> proc "macmini" ("run -p " <> show port)             -- REDIRECT (remote)
     2 -> proc "mbp" "run without a numeric flag"             -- REJECT (port not in command)
-    3 -> (leaf name) { host = Just (mkHost "mbp"), reachability = hostPort (port_ port) } -- REJECT (Unmanaged ⇒ no abs cwd)
+    3 -> (leaf name) { locality = OnHost (mkHost "mbp"), reachability = hostPort (port_ port) } -- REJECT (Unmanaged ⇒ no abs cwd)
     4 -> (proc "mbp" ("run -p " <> show port)) { reachability = noNetwork }               -- REJECT (no host port)
     _ -> (leaf name)
-      { host = Just (mkHost "mbp")
+      { locality = OnHost (mkHost "mbp")
       , reachability = hostPort (port_ port)
       , launch = { executor: Container (ContainerSpec { source: Left (ImageRef name), internalPort: Nothing, publish: Nothing }), localName: name, artifact: Nothing }
       } -- REJECT (not a Process)

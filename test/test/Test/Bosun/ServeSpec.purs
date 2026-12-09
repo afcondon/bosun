@@ -9,7 +9,7 @@ module Test.Bosun.ServeSpec where
 
 import Prelude
 
-import Bosun.Atoms (AbsPath, Port, mkAbsPath, mkHost, mkPort)
+import Bosun.Atoms (Locality(..), lockedHost, AbsPath, Port, mkAbsPath, mkHost, mkPort)
 import Bosun.Error (SdiViolation(..))
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
 import Bosun.Health (Probe(..))
@@ -35,7 +35,7 @@ port_ n = unsafePartial (fromJust (mkPort n))
 procSvc :: String -> Int -> String -> String -> String -> LooseService
 procSvc name port host cwd cmd =
   (leaf name)
-    { host = Just (mkHost host)
+    { locality = OnHost (mkHost host)
     , reachability = hostPort (port_ port)
     , launch = { executor: Process { cwd: absPath cwd, command: cmd, env: [], group: Nothing }, localName: name, artifact: Nothing }
     }
@@ -65,7 +65,7 @@ spec = describe "Bosun.Serve.servePlan" do
   it "rejects a cd-less (Unmanaged) row as the SDI no-absolute-cwd footgun" do
     let
       svc = (leaf "x")
-        { host = Just (mkHost "mbp")
+        { locality = OnHost (mkHost "mbp")
         , reachability = hostPort (port_ 3060)
         , launch = { executor: Unmanaged "flask run -p 3060", localName: "x", artifact: Nothing }
         }
@@ -80,13 +80,35 @@ spec = describe "Bosun.Serve.servePlan" do
     -- violations in that registry stayed invisible behind the false ones.
     let
       svc = (leaf "x")
-        { host = Just (mkHost "mbp")
+        { locality = OnHost (mkHost "mbp")
         , reachability = hostPort (port_ 3060)
         , launch = { executor: Unmanaged "", localName: "x", artifact: Nothing }
         }
       p = servePlan (mkDeployment [ svc ])
     p.routes `shouldEqual` []
     p.rejected `shouldEqual` [ { serviceId: "x", publicPort: Just 3060, reason: Reserved } ]
+
+  -- Brunel's row said `host: macmini`, so the MBP's router bound :3082 and
+  -- redirected it to the Mini, taking the port the MBP's own Brunel needs
+  -- (2026-12-09). A service on every machine has a copy here.
+  it "never redirects a service on every machine; a reserved row binds nothing" do
+    let
+      svc = (leaf "brunel")
+        { locality = OnEveryMachine
+        , reachability = hostPort (port_ 3082)
+        , launch = { executor: Unmanaged "", localName: "brunel", artifact: Nothing }
+        }
+      p = servePlan (mkDeployment [ svc ])
+    p.redirects `shouldEqual` []
+    p.routes `shouldEqual` []
+    p.rejected `shouldEqual` [ { serviceId: "brunel", publicPort: Just 3082, reason: Reserved } ]
+
+  it "a service on every machine with a command is this machine's own to proxy" do
+    let
+      svc = (procSvc "web" 3050 "mbp" "/srv/web" "npx serve -p 3050") { locality = OnEveryMachine }
+      p = servePlan (mkDeployment [ svc ])
+    p.redirects `shouldEqual` []
+    map _.publicPort p.routes `shouldEqual` [ 3050 ]
 
   it "redirects a remote (macmini) service with a 421 to its tailnet URL" do
     let p = servePlan (mkDeployment [ procSvc "web" 3050 "macmini" "/srv/web" "npx serve -p 3050" ])
@@ -102,7 +124,7 @@ spec = describe "Bosun.Serve.servePlan" do
   it "rejects a service with no host port to bind" do
     let
       svc = (leaf "w")
-        { host = Just (mkHost "mbp")
+        { locality = OnHost (mkHost "mbp")
         , launch = { executor: Process { cwd: absPath "/srv/w", command: "run", env: [], group: Nothing }, localName: "w", artifact: Nothing }
         }
       p = servePlan (mkDeployment [ svc ])
@@ -114,7 +136,7 @@ spec = describe "Bosun.Serve.servePlan" do
   it "rejects a container — P1 spawns local processes only" do
     let
       svc = (leaf "c")
-        { host = Just (mkHost "mbp")
+        { locality = OnHost (mkHost "mbp")
         , reachability = hostPort (port_ 3070)
         , launch =
             { executor: Container (ContainerSpec { source: Left (ImageRef "c"), internalPort: Nothing, publish: Nothing })
@@ -199,7 +221,7 @@ spec = describe "Bosun.Serve.servePlan" do
     it "brokers a UNIX-SOCKET daemon — a service the proxy model cannot represent at all" do
       let
         svc = (leaf "es9")
-          { host = Just (mkHost "mbp")
+          { locality = OnHost (mkHost "mbp")
           , reachability = unixSocket (absPath "/Users/afc/.es9/control.sock")
           , launch = { executor: Process { cwd: absPath "/srv/es9", command: "es9-daemon", env: [], group: Nothing }, localName: "es9", artifact: Nothing }
           }
@@ -229,7 +251,7 @@ spec = describe "Bosun.Serve.servePlan" do
     it "a broker still has to be spawnable: a cd-less row is refused as it always was" do
       let
         svc = (leaf "x")
-          { host = Just (mkHost "mbp")
+          { locality = OnHost (mkHost "mbp")
           , reachability = hostPort (port_ 3060)
           , launch = { executor: Unmanaged "flask run -p 3060", localName: "x", artifact: Nothing }
           }
@@ -265,7 +287,7 @@ spec = describe "Bosun.Serve.servePlan" do
     it "a brokered REFUSAL is agreement, not drift — the operator reads the reason" do
       let
         svc = (leaf "x")
-          { host = Just (mkHost "mbp")
+          { locality = OnHost (mkHost "mbp")
           , reachability = hostPort (port_ 3060)
           , launch = { executor: Unmanaged "flask run -p 3060", localName: "x", artifact: Nothing }
           }
