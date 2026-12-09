@@ -267,20 +267,6 @@
       "tailscaleName": "andrews-macbook-pro"
     },
     {
-      "id": 116,
-      "projectId": 121,
-      "projectName": "Marginalia (Project Tracker)",
-      "role": "whisper",
-      "port": 3200,
-      "url": "http://andrews-mac-mini:3200",
-      "startCommand": null,
-      "description": "Local Whisper transcription sidecar. Runs as net.hylograph.marginalia.whisper LaunchAgent on MacMini. Restart: ssh andrew@andrews-mac-mini launchctl kickstart -k gui/501/net.hylograph.marginalia.whisper",
-      "environment": "native",
-      "prerequisites": null,
-      "host": "macmini",
-      "tailscaleName": "andrews-mac-mini"
-    },
-    {
       "id": 132,
       "projectId": 219,
       "projectName": "Jurist",
@@ -937,6 +923,6 @@
       "projectId": 121
     }
   ],
-  "count": 70,
+  "count": 69,
   "collisions": {}
 }
