@@ -93,6 +93,13 @@ services:
         # back, replace `beam/bosun` with `node cli/run.js` and POST
         # :3990/control/reload.
         command: beam/bosun supervise --port 3993 ${BOSUN_ROOT}/fixtures/brunel/compose.yml ${BOSUN_ROOT}/fixtures/brunel/registry.json
+        # Hosted inside the root's own VM since 2026-12 (D-B2): the BEAM root
+        # runs this group itself and `command` is what node, or a root that
+        # cannot host, would run. To go back to a VM of its own, delete
+        # `group` and POST :3990/control/reload.
+        group:
+          compose: ${BOSUN_ROOT}/fixtures/brunel/compose.yml
+          registry: ${BOSUN_ROOT}/fixtures/brunel/registry.json
       expose:
         - host: 3993
 
@@ -114,6 +121,12 @@ services:
         # new supervisor reaps and relaunches all thirteen services, and
         # Architeuthis's session-only state (record buffers, marks) goes.
         command: beam/bosun supervise --port 3994 ${BOSUN_ROOT}/fixtures/atlantis/compose.yml ${BOSUN_ROOT}/fixtures/atlantis/registry.json
+        # NOT YET hosted in the root's VM (D-B2), unlike Brunel and Minard:
+        # Atlantis moves last, on Andrew's word. To host it, add
+        #   group:
+        #     compose: ${BOSUN_ROOT}/fixtures/atlantis/compose.yml
+        #     registry: ${BOSUN_ROOT}/fixtures/atlantis/registry.json
+        # and POST :3990/control/reload, which relaunches the rig once.
       expose:
         - host: 3994
 
@@ -130,5 +143,12 @@ services:
         # (docs/kb/plans/conformance-and-subsidiarity.md, step 3). To go back,
         # replace `beam/bosun` with `node cli/run.js` and POST :3990/control/reload.
         command: beam/bosun supervise --port 3992 ${BOSUN_ROOT}/fixtures/minard/compose.yml ${BOSUN_ROOT}/fixtures/minard/registry.json
+        # Hosted inside the root's own VM since 2026-12 (D-B2): the BEAM root
+        # runs this group itself and `command` is what node, or a root that
+        # cannot host, would run. To go back to a VM of its own, delete
+        # `group` and POST :3990/control/reload.
+        group:
+          compose: ${BOSUN_ROOT}/fixtures/minard/compose.yml
+          registry: ${BOSUN_ROOT}/fixtures/minard/registry.json
       expose:
         - host: 3992
