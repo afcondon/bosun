@@ -113,7 +113,10 @@ services:
         # them. Pinakes (Quadrat's Library, its own app since 2026-11-09) is
         # served the same way. Triggerfish keeps the root, so its stored presets
         # stay put.
-        command: ./static-httpd -port 3023 -root /Users/afc/work/afc-work/music/live-coding/triggerfish/public -proxy /api/=http://localhost:3029 -proxy /quadrat.=http://localhost:3029 -proxy /pinakes.=http://localhost:3029 -proxy /looper.css=http://localhost:3029 -proxy /limulus/=http://localhost:3036 -proxy /limulus=http://localhost:3036
+        # /geode/ is geode-web's web/ (the Geode firmwares as WASM instruments,
+        # music/geode-web, read-only here), mounted so Triggerfish's pages load
+        # it from their own origin (Triggerfish.Geode).
+        command: ./static-httpd -port 3023 -root /Users/afc/work/afc-work/music/live-coding/triggerfish/public -mount /geode/=/Users/afc/work/afc-work/music/geode-web/web -proxy /api/=http://localhost:3029 -proxy /quadrat.=http://localhost:3029 -proxy /pinakes.=http://localhost:3029 -proxy /looper.css=http://localhost:3029 -proxy /limulus/=http://localhost:3036 -proxy /limulus=http://localhost:3036
       expose:
         - host: 3023
 
