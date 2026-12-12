@@ -448,15 +448,16 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
 
     -- Stop just a SUBSET of services (their current, old-spec generation): filter
     -- the full teardown script to the wanted ids. Used by `reload` to bring down
-    -- only the removed/changed services, leaving the unchanged ones running.
-    stopSubset theVd ids =
+    -- only the removed/changed services, leaving the unchanged ones running,
+    -- and by `park` to stop one. The label names which, in the log.
+    stopSubset label theVd ids =
       let
         wanted = Set.fromFoldable ids :: Set.Set ServiceId
         only = A.filter (\sc -> Set.member sc.service wanted) (downScript targets theVd)
       in
         do
           dep <- Ref.read depRef
-          own <- enactStop "reload-stop" only
+          own <- enactStop label only
           -- A stranger on a changed service's port would block its new
           -- generation's bind exactly as it blocked a restart.
           settled <- settleStrangers (A.filter (\sv -> Set.member sv.id wanted) (deploymentServices dep)) own
@@ -611,7 +612,7 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
         Right sid -> do
           Ref.modify_ (Set.insert sid) parkedRef
           vd <- Ref.read vdRef
-          settled <- stopSubset vd [ sid ]
+          settled <- stopSubset "park" vd [ sid ]
           Ref.modify_ (forgetLaunches [ sid ]) supRef
           if A.all (\(Tuple _ v) -> teardownSettled v) settled.verdicts then
             note ("park: " <> arg <> " stopped, and kept down until it is restarted" <> strangerNotes settled.notes)
@@ -670,7 +671,7 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
             Nothing -> pure Nothing
             Just p -> do
               oldVd <- Ref.read vdRef
-              settled <- stopSubset oldVd (changedIds p)
+              settled <- stopSubset "reload-stop" oldVd (changedIds p)
               note (stopNote settled.verdicts <> strangerNotes settled.notes)
               pure Nothing
       , "forget-changed-launches": do

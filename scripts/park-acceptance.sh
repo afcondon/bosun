@@ -149,6 +149,7 @@ wait_for 120 answers 18832 && pass "pk-kit answers once pk-dev does (a try that 
 echo "3. park the daemon"
 answer="$(control "park?service=pk-dev")"
 echo "$answer" | grep -q '"ok":true' && pass "park accepted: $(echo "$answer" | field "d['message']")" || fail "park refused: $answer"
+grep -q '^supervise: park$' "$WORK/supervise.log" && ! grep -q '^supervise: reload-stop$' "$WORK/supervise.log" && pass "the log calls the stop a park" || fail "the park's stop is not logged as park"
 wait_for 10 is no answers 18831 && pass "pk-dev is stopped" || fail "pk-dev still answers"
 [ "$(row pk-dev parked)" = True ] && [ "$(status pk-dev)" = down ] && pass "/state says parked, and down" || fail "/state: parked=$(row pk-dev parked) status=$(status pk-dev)"
 /bin/sleep 8
