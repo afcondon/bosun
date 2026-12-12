@@ -92,7 +92,7 @@ services:
     # transport + Stellatus scene push), so it sits at stage 2.
     # Static public/ (bundle.js + samples/) served by the PREBUILT static-httpd Go
     # binary — the AC-blessed prebuilt-artifact static server (no python/npx as a
-    # runtime dep; cf polyglot-deploy/static-httpd). Port 3023 allocated by the
+    # runtime dep; its own repo, afcondon/static-httpd, since 2026-12-12). Port 3023 allocated by the
     # Marginalia registry (server #154); replaces the ad-hoc `python -m http.server
     # 4321` that was serving it outside the infrastructure.
     depends_on:
@@ -103,7 +103,7 @@ services:
       # TcpConnect readiness. (The OSC/UDP members above KEEP probe: process — a
       # TCP probe mis-reads a UDP socket. The distinction is protocol, not taste.)
       process:
-        cwd: /Users/afc/work/afc-work/polyglot/polyglot-deploy/static-httpd
+        cwd: /Users/afc/work/afc-work/static-httpd
         # THE ONE ORIGIN (2026-09-29). Tabs share localStorage and
         # BroadcastChannel only within one origin, and the port is part of it,
         # so the dashboard needs every Atlantis page on :3023. Conspicillum is

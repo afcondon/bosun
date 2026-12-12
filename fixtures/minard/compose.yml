@@ -57,7 +57,7 @@ services:
     x-bosun:
       host: mbp
       process:
-        cwd: /Users/afc/work/afc-work/polyglot/polyglot-deploy/static-httpd
+        cwd: /Users/afc/work/afc-work/static-httpd
         command: ./static-httpd -port 3010 -root /Users/afc/work/afc-work/CodeExplorer/minard/frontend/public
       expose:
         - host: 3010
