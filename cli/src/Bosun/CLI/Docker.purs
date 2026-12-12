@@ -30,7 +30,7 @@ import Bosun.Adapters.Registry (ingestRegistry)
 import Bosun.Protocol.State (printGroup)
 import Bosun.Apply (Command(..), applyScript, downScript)
 import Bosun.ProcessTitle (GroupName, groupOfComposePath)
-import Bosun.Atoms (Locality(..), lockedHost, Host, ServiceId, mkServiceId, unAbsPath, unServiceId)
+import Bosun.Atoms (lockedHost, Host, ServiceId, mkServiceId, unAbsPath, unServiceId)
 import Bosun.CLI.Exec (execLine)
 import Bosun.CLI.IO (readJsonFile, readYamlFile)
 import Bosun.CLI.Resident (Resident, accepted, refused, runResidentFor)
@@ -47,7 +47,7 @@ import Bosun.Validate (validate)
 import Bosun.Version (version)
 import Data.Array as A
 import Data.Either (Either(..))
-import Data.Foldable (foldMap, intercalate, traverse_)
+import Data.Foldable (foldMap, traverse_)
 import Data.Map (Map)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -247,6 +247,8 @@ snapshotBody desired snap = printGroup
       , suspendedUntil: Nothing
       , retryCap: Nothing
       , gaveUp: Nothing
+      , parked: Nothing
+      , waitingOn: Nothing
       , health: Just (healthVerdictToken obs.health)
       , keepAliveOwner: Just "docker"
       }

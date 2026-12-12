@@ -68,6 +68,8 @@ What the supervisor has done about one service.
 | `suspendedUntil` | time in ms or null | while backing off, when the next try is due |
 | `retryCap` | whole number or null | the most failures in a row before the supervisor stops trying, where the service sets one |
 | `gaveUp` | true or false | true when `fails` has reached `retryCap`: nothing more happens until someone restarts it |
+| `parked` | true or false, optional | true when someone parked it (`/control/park`): it is kept down until someone restarts it. Left out otherwise |
+| `waitingOn` | string, optional | the service it depends on that is parked, has given up, or is waiting itself: it is not launched until that one is up. Left out otherwise |
 
 ### The teardown row
 
@@ -123,6 +125,8 @@ One service's row, as any group resident says it.
 | `suspendedUntil` | time in ms, optional | while backing off, when the next try is due |
 | `retryCap` | whole number, optional | the most failures in a row before the supervisor stops trying |
 | `gaveUp` | true or false, optional | true when the supervisor has stopped trying |
+| `parked` | true or false, optional | true when someone parked it. From `supervise` only |
+| `waitingOn` | string, optional | what it waits on before it is launched. From `supervise` only |
 | `health` | string, optional | Docker's verdict on the container's own health check. From `docker` only |
 | `keepAliveOwner` | string, optional | what relaunches this service, when it is not this resident |
 

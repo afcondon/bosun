@@ -18,10 +18,12 @@ module Bosun.Machine.SuperviseGroup
   , Commands
   , Refusals
   , Excuses
+  , Facts
   , phases
   , events
   , commands
   , refusals
+  , facts
   ) where
 
 import Prelude (Unit)
@@ -37,6 +39,7 @@ type Phase =
   ( "adopting" :: Unit
   , "held" :: Unit
   , "lowering" :: Unit
+  , "parking" :: Unit
   , "raised" :: Unit
   , "raising" :: Unit
   , "reloading" :: Unit
@@ -53,6 +56,7 @@ type Cases b =
   ( "adopting" :: Unit -> b
   , "held" :: Unit -> b
   , "lowering" :: Unit -> b
+  , "parking" :: Unit -> b
   , "raised" :: Unit -> b
   , "raising" :: Unit -> b
   , "reloading" :: Unit -> b
@@ -68,6 +72,7 @@ type Events :: Row Type
 type Events =
   ( "done" :: Unit
   , "down" :: Unit
+  , "park" :: Unit
   , "rejected" :: Unit
   , "reload" :: Unit
   , "reloaded" :: Unit
@@ -82,6 +87,7 @@ type Commands v =
   ( "bring-up" :: v
   , "forget-changed-launches" :: v
   , "forget-launch-memory" :: v
+  , "park-one" :: v
   , "re-ingest" :: v
   , "reconcile" :: v
   , "restart-one" :: v
@@ -112,6 +118,19 @@ type Excuses b =
   , "not-raised" :: Unit -> b
   )
 
+-- | The facts this machine's guards read, and so the facts its host must
+-- | supply at every step.
+-- |
+-- | A guard that reads a fact nobody set is simply false, with no error
+-- | anywhere, so this is the row whose absence is quietest. Parameterised
+-- | like `Commands` because the check needs the names and has no opinion
+-- | about how a host holds the values.
+type Facts :: Type -> Row Type
+type Facts v =
+  ( "port-held-by-foreigner" :: v
+  , "service-in-group" :: v
+  )
+
 phases :: Proxy Phase
 phases = Proxy
 
@@ -123,3 +142,6 @@ commands = Proxy
 
 refusals :: Proxy Refusals
 refusals = Proxy
+
+facts :: Proxy (Facts Unit)
+facts = Proxy

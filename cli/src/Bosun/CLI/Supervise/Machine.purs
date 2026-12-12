@@ -34,6 +34,7 @@ module Bosun.CLI.Supervise.Machine
   , evUp
   , evDown
   , evRestart
+  , evPark
   , evReload
   , evDone
   , evReloaded
@@ -62,6 +63,9 @@ evDown = event @"down" SG.events
 
 evRestart :: EventId
 evRestart = event @"restart" SG.events
+
+evPark :: EventId
+evPark = event @"park" SG.events
 
 evReload :: EventId
 evReload = event @"reload" SG.events
@@ -101,6 +105,7 @@ desiredFromPhase sid = case tagOf sid of
       , "raising": \_ -> true
       , "raised": \_ -> true
       , "restarting": \_ -> true
+      , "parking": \_ -> true
       , "reloading": \_ -> true
       , "adopting": \_ -> true
       } :: Record (SG.Cases Boolean)

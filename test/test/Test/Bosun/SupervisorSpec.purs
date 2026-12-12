@@ -13,7 +13,7 @@ import Bosun.Plan (Reason(..), Status(..))
 import Bosun.Service (Deployment, Service, mkDeployment, unValidatedDeployment)
 import Bosun.Report (renderAddressMiss)
 import Bosun.Serve (controlPort)
-import Bosun.Supervisor (AddressMiss(..), Observation, Policies, SupConfig, SvcState, addressService, backoffMs, cfgFor, emptySupState, forgetLaunches, initialSvc, policies, policyConfig, recordLaunches, refine, superviseDiff, uniform)
+import Bosun.Supervisor (AddressMiss(..), Holdback(..), Observation, holdBack, holdbacks, Policies, SupConfig, SvcState, addressService, backoffMs, cfgFor, emptySupState, forgetLaunches, initialSvc, policies, policyConfig, recordLaunches, refine, superviseDiff, uniform)
 import Bosun.Validate (validate)
 import Data.Either (Either(..))
 import Data.Map (Map)
@@ -24,6 +24,10 @@ import Data.String as String
 import Data.Tuple (Tuple(..))
 import Data.Validation.Semigroup (toEither)
 import Test.Bosun.ApplySpec (procLeaf, procLeafEnv)
+import Test.Bosun.ValidateSpec (leaf)
+import Bosun.Edge (Requirement(..))
+import Data.Set as Set
+import Data.Array as Array
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (shouldEqual, shouldNotEqual)
 
@@ -366,3 +370,49 @@ spec = describe "Bosun.Supervisor" do
             [ Unnamed, LooksLikePort 3028, NearMiss (sid "a:b"), Ambiguous [ sid "a:b", sid "a:c" ], NotInGroup ]
       map (\m -> has "/state" m || has "Name one" m) msgs
         `shouldEqual` [ true, true, true, true, true ]
+
+  -- Who is kept from launching, and why (2026-12-12): on the MBP the FH-2 was
+  -- unplugged, `fh2-daemon` gave up, and `fh2-drumkit`, which depends on it,
+  -- was relaunched 1,842 times. And a service someone parks stays down.
+  describe "holdbacks — parked, and waiting on what is" do
+    let
+      dep req name = { to: mkServiceId name, ordering: Nothing, requirement: req }
+      -- a ← b ← c by plain depends_on; w only wants a.
+      svcs = servicesOf (mkDeployment
+        [ leaf "a"
+        , (leaf "b") { deps = [ dep Nothing "a" ] }
+        , (leaf "c") { deps = [ dep Nothing "b" ] }
+        , (leaf "w") { deps = [ dep (Just Wants) "a" ] }
+        ])
+      capped = { dflt: cfg, byService: Map.singleton (sid "a") (cfg { maxRetries = Just 2 }) }
+      at status fails = (initialSvc 0.0) { status = status, fails = fails, launchedAt = Just 0.0 }
+      state xs = Map.fromFoldable (map (\(Tuple n s) -> Tuple (sid n) s) xs)
+      shown m = map (\(Tuple k v) -> unServiceId k <> " " <> show v) (Map.toUnfoldable m :: Array (Tuple ServiceId Holdback))
+
+    it "a dependency that gave up holds back what depends on it, transitively; a Wants does not" do
+      let st = state [ Tuple "a" (at InBackoff 2), Tuple "b" (at Failed 0), Tuple "c" (at Down 0), Tuple "w" (at Down 0) ]
+      shown (holdbacks capped Set.empty svcs st)
+        `shouldEqual` [ "b (WaitingOn \"a\")", "c (WaitingOn \"b\")" ]
+
+    it "a parked service is held back, and so is what depends on it" do
+      let st = state [ Tuple "a" (at Down 0), Tuple "b" (at Down 0), Tuple "c" (at Down 0) ]
+      shown (holdbacks capped (Set.singleton (sid "a")) svcs st)
+        `shouldEqual` [ "a Parked", "b (WaitingOn \"a\")", "c (WaitingOn \"b\")" ]
+
+    it "nothing waits on a dependency that is up again, and a running dependant waits on nothing" do
+      let
+        upAgain = state [ Tuple "a" (at Running 2), Tuple "b" (at Down 0) ]
+        bRunning = state [ Tuple "a" (at InBackoff 2), Tuple "b" (at Running 0), Tuple "c" (at Down 0) ]
+      [ shown (holdbacks capped Set.empty svcs upAgain), shown (holdbacks capped Set.empty svcs bRunning) ]
+        `shouldEqual` [ [], [] ]
+
+    it "a dependency still trying (under its cap) holds nothing back" do
+      let st = state [ Tuple "a" (at InBackoff 1), Tuple "b" (at Down 0) ]
+      shown (holdbacks capped Set.empty svcs st) `shouldEqual` []
+
+    it "holdBack makes a held-back Down or Failed read as backing off, and leaves a running one alone" do
+      let
+        hb = Map.fromFoldable [ Tuple (sid "x") Parked, Tuple (sid "y") (WaitingOn (sid "x")), Tuple (sid "z") Parked ]
+        snap = Map.fromFoldable [ Tuple (sid "x") Down, Tuple (sid "y") Failed, Tuple (sid "z") Running ]
+      map tok (Array.fromFoldable (Map.values (holdBack hb snap)))
+        `shouldEqual` [ "in-backoff", "in-backoff", "running" ]

@@ -54,14 +54,19 @@ module Bosun.Supervisor
   , clearFails
   , AddressMiss(..)
   , addressService
+  , gaveUp
+  , Holdback(..)
+  , holdbacks
+  , holdBack
   ) where
 
 import Prelude
 
 import Bosun.Atoms (ServiceId, unServiceId)
+import Bosun.Edge (Requirement(..))
 import Bosun.Plan (Snapshot, Status(..))
 import Bosun.Health (BaseRestart(..), RestartPolicy)
-import Bosun.Service (Service)
+import Bosun.Service (Service, unServiceRef)
 import Data.Array as A
 import Data.Either (Either(..))
 import Data.Foldable (foldr)
@@ -70,6 +75,7 @@ import Data.Int as Int
 import Data.Map (Map)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
+import Data.Set (Set)
 import Data.Set as Set
 import Data.Show.Generic (genericShow)
 import Data.String (Pattern(..))
@@ -455,6 +461,94 @@ clearFails ids st = foldr (Map.update (\s -> Just s { fails = 0, suspendedUntil 
 
 forgetLaunches :: Array ServiceId -> SupState -> SupState
 forgetLaunches ids st = foldr Map.delete st ids
+
+-- ── holding a service back: parked, or waiting on one that is ────────────────
+
+-- | Has this service spent its retry cap? Nothing further happens to it until
+-- | someone restarts it. The same reading `/state` reports as `gaveUp`.
+gaveUp :: Policies -> ServiceId -> SvcState -> Boolean
+gaveUp ps sid s = case (cfgFor ps sid).maxRetries of
+  Just m -> s.fails >= m
+  Nothing -> false
+
+-- | Why the supervisor keeps a service from being launched this tick.
+-- |
+-- |   * `Parked` — someone parked it (`POST /control/park?service=`): stopped,
+-- |     and kept down until it is restarted.
+-- |   * `WaitingOn d` — it depends on `d`, and `d` is parked, has given up, or
+-- |     is itself waiting, and is not up. Launching it would only watch it
+-- |     fail: on 2026-12-12 `fh2-drumkit` was relaunched 1,842 times while
+-- |     `fh2-daemon`, its dependency, had given up because the FH-2 was
+-- |     unplugged. `depends_on` ordered the boot and said nothing more.
+data Holdback = Parked | WaitingOn ServiceId
+derive instance Eq Holdback
+derive instance Generic Holdback _
+instance Show Holdback where show = genericShow
+
+-- | Every service held back this tick, and why.
+-- |
+-- | A dependency holds its dependant back unless it is only wanted (`Wants`,
+-- | best-effort by definition) or only `PartOf` (reverse-only). Compose's
+-- | list form of `depends_on`, the rig's spelling, is `Requires OnStarted`
+-- | and holds; so does an edge with no requirement. Waiting is transitive, through services
+-- | that are themselves waiting and not up. A dependant that is already
+-- | RUNNING is not held back from anything: this decides launches only, and
+-- | stopping what runs is `BindsTo`'s business, not this.
+-- |
+-- | Pure and order-free: a fixpoint over the services, which the validated
+-- | graph's acyclicity bounds at one pass per service.
+holdbacks :: Policies -> Set ServiceId -> Map ServiceId Service -> SupState -> Map ServiceId Holdback
+holdbacks ps parked svcs st = settle (A.length ids + 1) start
+  where
+  ids :: Array ServiceId
+  ids = Set.toUnfoldable (Map.keys svcs)
+
+  start = Map.fromFoldable (map (\sid -> Tuple sid Parked) (A.filter (\sid -> Map.member sid svcs) (Set.toUnfoldable parked)))
+
+  settle :: Int -> Map ServiceId Holdback -> Map ServiceId Holdback
+  settle n m
+    | n <= 0 = m
+    | otherwise =
+        let m' = foldr (addWaiting m) m ids
+        in if Map.size m' == Map.size m then m else settle (n - 1) m'
+
+  addWaiting m sid acc
+    | Map.member sid acc = acc
+    | up sid = acc
+    | otherwise = case A.find (blocking m) (holdingDeps sid) of
+        Just d -> Map.insert sid (WaitingOn d) acc
+        Nothing -> acc
+
+  blocking m d = not (up d) && (Map.member d m || spent d)
+
+  spent d = case Map.lookup d st of
+    Just s -> gaveUp ps d s
+    Nothing -> false
+
+  up d = case Map.lookup d st of
+    Just s -> s.status == Running || s.status == CompletedOk
+    Nothing -> false
+
+  holdingDeps sid = case Map.lookup sid svcs of
+    Nothing -> []
+    Just svc -> map (unServiceRef <<< _.to) (A.filter (holds <<< _.requirement) svc.deps)
+
+  holds = case _ of
+    Just Wants -> false
+    Just PartOf -> false
+    _ -> true
+
+-- | What the planner sees for a held-back service: `InBackoff`, which it
+-- | leaves alone, in place of the `Down` or `Failed` that would launch it. A
+-- | held-back service that is running is left as it is.
+holdBack :: Map ServiceId Holdback -> Snapshot -> Snapshot
+holdBack hb snap = foldr keep snap (Map.keys hb)
+  where
+  keep sid acc = case Map.lookup sid acc of
+    Just Running -> acc
+    Just CompletedOk -> acc
+    Just Starting -> acc
+    _ -> Map.insert sid InBackoff acc
 
 -- ── addressing a service on the control surface ──────────────────────────────
 

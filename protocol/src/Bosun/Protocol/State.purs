@@ -81,6 +81,8 @@ type Supervision =
   , suspendedUntil :: Maybe Number
   , retryCap :: Maybe Int
   , gaveUp :: Boolean
+  , parked :: Maybe Boolean
+  , waitingOn :: Maybe String
   }
 
 -- | What the last `down` established about one service.
@@ -112,13 +114,15 @@ stateMessage = message "state" "The group, as its supervisor sees it now." $
 
 supervisionMessage :: Message Supervision
 supervisionMessage = message "supervision row" "What the supervisor has done about one service." $
-  { restarts: _, fails: _, lastTransitionAt: _, suspendedUntil: _, retryCap: _, gaveUp: _ }
+  { restarts: _, fails: _, lastTransitionAt: _, suspendedUntil: _, retryCap: _, gaveUp: _, parked: _, waitingOn: _ }
     <$> field "restarts" _.restarts whole "how many times it has been relaunched"
     <*> field "fails" _.fails whole "failures in a row since it last ran well"
     <*> field "lastTransitionAt" _.lastTransitionAt time "when its status last changed"
     <*> field "suspendedUntil" _.suspendedUntil (nullable time) "while backing off, when the next try is due"
     <*> field "retryCap" _.retryCap (nullable whole) "the most failures in a row before the supervisor stops trying, where the service sets one"
     <*> field "gaveUp" _.gaveUp boolean "true when `fails` has reached `retryCap`: nothing more happens until someone restarts it"
+    <*> optional "parked" _.parked boolean "true when someone parked it (`/control/park`): it is kept down until someone restarts it. Left out otherwise"
+    <*> optional "waitingOn" _.waitingOn string "the service it depends on that is parked, has given up, or is waiting itself: it is not launched until that one is up. Left out otherwise"
 
 teardownMessage :: Message Teardown
 teardownMessage = message "teardown row" "What the last `down` established about one service." $
@@ -201,6 +205,8 @@ type Progress =
   , suspendedUntil :: Maybe Number
   , retryCap :: Maybe Int
   , gaveUp :: Maybe Boolean
+  , parked :: Maybe Boolean
+  , waitingOn :: Maybe String
   , health :: Maybe String
   , keepAliveOwner :: Maybe String
   }
@@ -220,13 +226,15 @@ groupMessage = message "group" "A group, as any resident that answers for one sa
 
 progressMessage :: Message Progress
 progressMessage = message "progress row" "One service's row, as any group resident says it." $
-  { restarts: _, fails: _, lastTransitionAt: _, suspendedUntil: _, retryCap: _, gaveUp: _, health: _, keepAliveOwner: _ }
+  { restarts: _, fails: _, lastTransitionAt: _, suspendedUntil: _, retryCap: _, gaveUp: _, parked: _, waitingOn: _, health: _, keepAliveOwner: _ }
     <$> field "restarts" _.restarts whole "how many times it has been relaunched. Zero from `docker`, which does not count"
     <*> field "fails" _.fails whole "failures in a row. Zero from `docker`"
     <*> optional "lastTransitionAt" _.lastTransitionAt time "when its status last changed"
     <*> optional "suspendedUntil" _.suspendedUntil time "while backing off, when the next try is due"
     <*> optional "retryCap" _.retryCap whole "the most failures in a row before the supervisor stops trying"
     <*> optional "gaveUp" _.gaveUp boolean "true when the supervisor has stopped trying"
+    <*> optional "parked" _.parked boolean "true when someone parked it. From `supervise` only"
+    <*> optional "waitingOn" _.waitingOn string "what it waits on before it is launched. From `supervise` only"
     <*> optional "health" _.health string "Docker's verdict on the container's own health check. From `docker` only"
     <*> optional "keepAliveOwner" _.keepAliveOwner string "what relaunches this service, when it is not this resident"
 
@@ -270,6 +278,8 @@ progressOf row =
   , suspendedUntil: row.suspendedUntil
   , retryCap: row.retryCap
   , gaveUp: Just row.gaveUp
+  , parked: row.parked
+  , waitingOn: row.waitingOn
   , health: Nothing
   , keepAliveOwner: Nothing
   }

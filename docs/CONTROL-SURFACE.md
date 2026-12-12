@@ -226,6 +226,29 @@ keys by canonical `serviceId` (`projectId:role`), graph nodes key by
 | `POST /control/down` | desired=down; tear down + suspend auto-restart, forget launch memory |
 | `POST /control/restart?service=<id>` | force ONE service to restart (mark it `Failed`; the planner does the rest, incl. `binds-to`/`part-of` co-restart) |
 | `POST /control/reload` | **NEW** — re-read compose+registry, diff, restart ONLY what changed |
+| `POST /control/park?service=<id>` | stop ONE service and keep it down: the keep-alive does not relaunch it until a `restart` names it (2026-12-12). Refused while held |
+
+**Offline hardware: park, wait, and adopt when held (2026-12-12).** With the
+FH-2 unplugged, `fh2-daemon` spent its retry cap and gave up, and
+`fh2-drumkit`, which depends on it, was relaunched 1,842 times: `depends_on`
+ordered the boot and said nothing more. Three changes, held to by
+`scripts/park-acceptance.sh`:
+
+- **A dependant waits** while a dependency it requires (anything but `Wants`
+  and `PartOf`) is parked, has given up, or is waiting itself, and is not up.
+  It is not launched; a running dependant is left alone. `/state`'s
+  supervision row says `"waitingOn": "<id>"`.
+- **`park`** stops one service and keeps it down, through `down` and `up` of the
+  group, until `restart?service=` unparks it. `/state` says `"parked": true`.
+  Parking is held in memory: a supervisor restart forgets it, and a service
+  still offline then spends its retry cap once more and gives up.
+- **A held group whose services are already running raises itself** when its
+  supervisor starts, and adopts them. Held still means "start nothing when
+  nothing runs"; it no longer leaves a running rig unwatched after a
+  supervisor restart (seen on the MBP, 2026-12-12).
+
+For a dashboard: show `gaveUp` and `parked` with a relaunch button that posts
+`restart?service=`, and a park button that posts `park?service=`.
 
 **Two addressing schemes, and each refusal now names the other (2026-08-24).**
 `serve` keys by **port**; a group keys by **service id**. Ask the wrong one and

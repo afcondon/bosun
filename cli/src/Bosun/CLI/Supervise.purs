@@ -33,7 +33,7 @@ import Bosun.CLI.IO (readJsonFile, readYamlFile)
 import Bosun.CLI.Observe (observeHolding, observeHoldings, observeSupSnapshot)
 import Bosun.Holding (Holding(..), describeHolder, holderRow, readReap, reapScript, reapSettled, reapTag, settleTeardown, strangers)
 import Bosun.CLI.Resident (Resident, accepted, nowMs, refused, runResidentFor)
-import Bosun.CLI.Supervise.Machine (complaints, desiredFromPhase, evDone, evDown, evRejected, evReload, evReloaded, evRestart, evTick, evUp, phaseTag)
+import Bosun.CLI.Supervise.Machine (complaints, desiredFromPhase, evDone, evDown, evPark, evRejected, evReload, evReloaded, evRestart, evTick, evUp, phaseTag)
 import Bosun.Machine.SuperviseGroup as SG
 import Bosun.Machine.SuperviseGroupSource (artifactJson)
 import Glassbox.Drive (Wiring, fire, start) as Drive
@@ -48,9 +48,9 @@ import Bosun.Reconcile (buildAliases, reconcile)
 import Bosun.Report (renderAddressMiss, renderCommand, renderHostedDrop, renderReport, renderTeardown, renderTeardownSummary)
 import Bosun.ResidentAccess (Audience(..))
 import Bosun.Serve (controlPort)
-import Bosun.Service (Deployment, LooseService, ValidatedDeployment, deploymentServices, unServiceRef, unValidatedDeployment)
+import Bosun.Service (Deployment, ValidatedDeployment, deploymentServices, unServiceRef, unValidatedDeployment)
 import Bosun.Substrate (TeardownVerdict(..), leaseEveryMs, pidLease, readTeardown, teardownSettled, teardownTag)
-import Bosun.Supervisor (Launch, Policies, SuperviseDiff, SupConfig, SupState, SvcState, addressService, cfgFor, clearFails, defaultConfig, emptySupState, forgetLaunches, policies, recordLaunches, refine, superviseDiff)
+import Bosun.Supervisor (Holdback(..), Launch, Policies, SuperviseDiff, SupConfig, SupState, SvcState, addressService, cfgFor, clearFails, defaultConfig, emptySupState, forgetLaunches, gaveUp, holdBack, holdbacks, policies, recordLaunches, refine, superviseDiff)
 import Bosun.Target (TargetMap)
 import Bosun.Validate (validate)
 import Bosun.Version (version)
@@ -58,7 +58,7 @@ import Data.Array as A
 import Data.Either (Either(..), isRight)
 import Data.Foldable (foldr, intercalate, traverse_)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Set as Set
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..), fst)
@@ -204,6 +204,14 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
   -- what makes `supervise` more than a stateless plan-loop — without it a
   -- slow-boot service re-Starts every tick (the relaunch storm).
   supRef <- Ref.new emptySupState
+  -- The services someone PARKED (`POST /control/park?service=`): stopped, and
+  -- not relaunched until a `restart` names them. Beside `supRef` rather than in
+  -- it, because `down` wipes launch memory and a park has to outlive a lower
+  -- and raise: the FH-2 is still unplugged after the rig is raised again.
+  -- In memory only, so a supervisor restart forgets it; a service that is
+  -- still offline then spends its retry cap once more and gives up, and what
+  -- depends on it waits.
+  parkedRef <- Ref.new (Set.empty :: Set.Set ServiceId)
   -- What the LAST teardown of each service actually did.
   --
   -- Remembered rather than re-derived, unlike the adoption claim `b45bb21`
@@ -321,9 +329,14 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
     -- One reconcile pass against an already-refined observed snapshot:
     -- plan → enact → stamp launch memory. Reads the CURRENT deployment from
     -- `vdRef`, so a reload takes effect on the very next enact.
-    enactPlan label now observed = do
+    enactPlan label now observed0 = do
       vd <- Ref.read vdRef
-      let p = plan vd { desired: vd, recorded: Nothing, observed }
+      hb <- currentHoldbacks
+      let
+        -- A parked service, or one waiting on a dependency that is parked or
+        -- has given up, reads as backing off, so the plan leaves it alone.
+        observed = holdBack hb observed0
+        p = plan vd { desired: vd, recorded: Nothing, observed }
       enact label (applyScript group targets vd p)
       dep <- Ref.read depRef
       Ref.modify_ (recordLaunches (policiesFor dep) now (launchesOf p)) supRef
@@ -331,6 +344,14 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       -- just replaced, so keeping it would report a dead fact about a live
       -- process — the staleness this whole branch exists to remove.
       Ref.modify_ (\m -> foldr (Map.delete <<< _.id) m (launchesOf p)) teardownRef
+
+    -- Who is held back now, and why (Bosun.Supervisor.holdbacks).
+    currentHoldbacks = do
+      vd <- Ref.read vdRef
+      dep <- Ref.read depRef
+      st <- Ref.read supRef
+      parked <- Ref.read parkedRef
+      pure (holdbacks (policiesFor dep) parked (unValidatedDeployment vd).services st)
 
     -- Bring-up plans against what is ALREADY running, not against nothing.
     --
@@ -349,17 +370,23 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
     -- generation hosted by the previous VM died with it.
     bringUp = do
       now <- nowMs
+      adopted <- adoptable
+      unless (Map.isEmpty adopted)
+        (log ("supervise: adopting " <> intercalate ", " (map unServiceId (A.fromFoldable (Map.keys adopted)))))
+      enactPlan "bring-up" now (map (const Running) adopted)
+
+    -- What a bring-up now would adopt: running, by our record and by its probe.
+    adoptable = do
       dep <- Ref.read depRef
       obs <- observeSupSnapshot targets dep
       let
         hostable = Set.fromFoldable
           (map _.id (A.filter (\sv -> hostsGroups && declaresGroup sv) (deploymentServices dep)))
-        adopted = Map.filterWithKey
-          (\sid o -> o.groupAlive && answers o.ready && not (Set.member sid hostable))
-          obs
-      unless (Map.isEmpty adopted)
-        (log ("supervise: adopting " <> intercalate ", " (map unServiceId (A.fromFoldable (Map.keys adopted)))))
-      enactPlan "bring-up" now (map (const Running) adopted)
+      pure
+        ( Map.filterWithKey
+            (\sid o -> o.groupAlive && answers o.ready && not (Set.member sid hostable))
+            obs
+        )
 
     answers = case _ of
       Running -> true
@@ -373,7 +400,16 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
     bringDown = do
       vd <- Ref.read vdRef
       dep <- Ref.read depRef
-      own <- enactStop "teardown" (downScript targets vd)
+      parked <- Ref.read parkedRef
+      -- A parked service was stopped by the park, which deleted its record,
+      -- so its stop would find none and say `NOT STOPPED` about a service this
+      -- supervisor itself put down. It is left out of the script and read as
+      -- `already-gone`. Its port is still looked at below, like every other.
+      own0 <- enactStop "teardown" (A.filter (\sc -> not (Set.member sc.service parked)) (downScript targets vd))
+      let
+        parkedHere = A.filter (\sid -> Set.member sid parked) (map _.id (deploymentServices dep))
+        own = own0 <> map (\sid -> Tuple sid AlreadyGone) parkedHere
+      traverse_ (\sid -> log ("  · " <> unServiceId sid <> " — parked: already down")) parkedHere
       settled <- settleStrangers (deploymentServices dep) own
       rememberTeardown settled.verdicts
       pure settled
@@ -467,7 +503,8 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       td <- Ref.read teardownRef
       dep <- Ref.read depRef
       holders <- observeHoldings targets (deploymentServices dep)
-      pure (snapshotBody (policiesFor dep) phase st td holders)
+      hb <- currentHoldbacks
+      pure (snapshotBody (policiesFor dep) phase st td holders hb)
 
     -- =====================================================================
     -- The seam: what the artifact's words mean here
@@ -532,6 +569,11 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
           -- restart asserts the cause is fixed, and `fails` is exactly the
           -- accumulated belief that it is not.
           Ref.modify_ (clearFails [ sid ]) supRef
+          -- A restart is also how a parked service comes back: the same
+          -- gesture as for one that spent its retry cap.
+          wasParked <- Set.member sid <$> Ref.read parkedRef
+          Ref.modify_ (Set.delete sid) parkedRef
+          when wasParked (note ("restart: " <> arg <> " is no longer parked"))
           holding <- Ref.read pendingHolding
           -- A claimable stranger is stopped BEFORE the launch, because the
           -- launch cannot do it: its reap reads the pgid this group recorded,
@@ -551,6 +593,25 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
               ( "nothing restarted: could not stop what holds its port — "
                   <> intercalate "; " (map (\(Tuple h v) -> describeHolder h <> ": " <> reapTag v) cleared)
               )
+
+    -- Park the named service: keep it down from now on, then stop it. Kept
+    -- down FIRST, so no keep-alive between the stop and the bookkeeping can
+    -- relaunch it. Its launch memory goes, so it reads `down` rather than as a
+    -- crash, and a later `restart` starts it with a clean count.
+    parkOne = do
+      arg <- Ref.read pendingArg
+      observed <- Ref.read observedRef
+      case addressService (Set.toUnfoldable (Map.keys observed)) arg of
+        Left _ -> note ("park: " <> arg <> " vanished between the guard and the act")
+        Right sid -> do
+          Ref.modify_ (Set.insert sid) parkedRef
+          vd <- Ref.read vdRef
+          settled <- stopSubset vd [ sid ]
+          Ref.modify_ (forgetLaunches [ sid ]) supRef
+          if A.all (\(Tuple _ v) -> teardownSettled v) settled.verdicts then
+            note ("park: " <> arg <> " stopped, and kept down until it is restarted" <> strangerNotes settled.notes)
+          else
+            fail ("parked, but not stopped: " <> renderTeardownSummary settled.verdicts <> strangerNotes settled.notes)
 
     changedIds p = p.diff.removed <> p.diff.changed
 
@@ -575,6 +636,9 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
           pure (Just evDone)
       , "restart-one": do
           restartOne
+          pure (Just evDone)
+      , "park-one": do
+          parkOne
           pure (Just evDone)
       , "re-ingest": case reloadSource of
           -- Unreachable while `reload-source` config gates the arc.
@@ -708,6 +772,19 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
             result <- fireVerb "restart" evRestart
             Ref.write Nothing pendingHolding
             pure result
+      "park" -> do
+        _ <- refreshObserved
+        Ref.write arg pendingArg
+        observed <- Ref.read observedRef
+        case addressService (Set.toUnfoldable (Map.keys observed)) arg of
+          Left miss -> do
+            Ref.write emptyOut outRef
+            Drive.fire wiring evPark
+            out <- Ref.read outRef
+            case out.refusal of
+              Just _ -> refused (renderAddressMiss { verb: "park", asked: arg, routerPort: controlPort } miss)
+              Nothing -> accepted ("park: " <> arg)
+          Right _ -> fireVerb "park" evPark
       "reload" -> fireVerb "reload" evReload
       _ -> refused ("unknown control verb: " <> verb)
   -- Enter the artifact's initial state. It is `held` and has no entry commands,
@@ -715,8 +792,19 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
   -- other, which is the point: there is one way into `raised` and the boot path
   -- is not a second one.
   Drive.start wiring
-  if startHeld then
-    log "supervise: resident, held down (desired=down) — no initial bring-up; raise from the Chair (▲ up all)"
+  if startHeld then do
+    -- Held means "start nothing when nothing runs". A held group whose
+    -- services are already running (its supervisor was restarted, by a new
+    -- build or a root restart) raises itself instead, and the bring-up
+    -- adopts them. Staying held would leave a running rig watched by nobody:
+    -- seen on the MBP, 2026-12-12, after Atlantis's supervisor restarted.
+    running <- adoptable
+    if Map.isEmpty running then
+      log "supervise: resident, held down (desired=down) — no initial bring-up; raise from the Chair (▲ up all)"
+    else do
+      log ("supervise: held, but " <> intercalate ", " (map unServiceId (A.fromFoldable (Map.keys running)))
+        <> " already running — raising, to keep watching them")
+      Drive.fire wiring evUp
   else do
     log "supervise: initial bring-up…"
     Drive.fire wiring evUp
@@ -763,13 +851,13 @@ reloadSummary d =
 -- | complaint the artifact answers. Keeping the field at all is deliberate: the
 -- | Chair on :3020 reads it, and an additive `/state` means the running Chair
 -- | keeps working untouched while it learns about phases at its own pace.
-snapshotBody :: Policies -> StateId -> SupState -> Map.Map ServiceId { verdict :: TeardownVerdict, at :: Number } -> Map.Map ServiceId Holding -> String
-snapshotBody ps phase st td holders = printState (stateDocOf ps phase st td holders)
+snapshotBody :: Policies -> StateId -> SupState -> Map.Map ServiceId { verdict :: TeardownVerdict, at :: Number } -> Map.Map ServiceId Holding -> Map.Map ServiceId Holdback -> String
+snapshotBody ps phase st td holders hb = printState (stateDocOf ps phase st td holders hb)
 
 -- | The document itself (`Bosun.Protocol.State` describes it and prints it).
 -- | Pure, so the conformance harness can hold it on every runtime.
-stateDocOf :: Policies -> StateId -> SupState -> Map.Map ServiceId { verdict :: TeardownVerdict, at :: Number } -> Map.Map ServiceId Holding -> StateDoc
-stateDocOf ps phase st td holders =
+stateDocOf :: Policies -> StateId -> SupState -> Map.Map ServiceId { verdict :: TeardownVerdict, at :: Number } -> Map.Map ServiceId Holding -> Map.Map ServiceId Holdback -> StateDoc
+stateDocOf ps phase st td holders hb =
   { desired: if desiredFromPhase phase then "up" else "down"
   , phase: phaseTag phase
   , supervised: true
@@ -806,7 +894,13 @@ stateDocOf ps phase st td holders =
     , lastTransitionAt: s.since
     , suspendedUntil: s.suspendedUntil
     , retryCap: (cfgFor ps sid).maxRetries
-    , gaveUp: gaveUp sid s
+    , gaveUp: gaveUp ps sid s
+    , parked: case Map.lookup sid hb of
+        Just Parked -> Just true
+        _ -> Nothing
+    , waitingOn: case Map.lookup sid hb of
+        Just (WaitingOn d) -> Just (unServiceId d)
+        _ -> Nothing
     }
 
   -- The supervisor's `InBackoff` covers two states a reader must not confuse:
@@ -816,16 +910,12 @@ stateDocOf ps phase st td holders =
   -- status word (`statusWord`): until then a parked service read `in-backoff`,
   -- and the FH-2's daemon sat like that for a morning looking as if it were
   -- about to return.
-  gaveUp sid s = case (cfgFor ps sid).maxRetries of
-    Just m -> s.fails >= m
-    Nothing -> false
-
   -- The word in `services`. A parked service is `failed`, not `in-backoff`:
   -- `in-backoff` promises another try, and there will be none. `failed` is a
   -- word every reader already draws as down. While its last try is still
   -- booting it stays `starting`, which is true.
   statusWord sid s = case s.status of
-    InBackoff | gaveUp sid s -> statusToken Failed
+    InBackoff | gaveUp ps sid s -> statusToken Failed
     status -> statusToken status
 
 statusToken :: Status -> String

@@ -24,7 +24,7 @@ import Bosun.Supervisor (defaultConfig, initialSvc, uniform)
 import Data.Argonaut.Core (stringify)
 import Data.Argonaut.Parser (jsonParser)
 import Data.Array as Array
-import Data.Either (Either(..), either, isLeft)
+import Data.Either (Either(..), isLeft)
 import Data.Foldable (for_)
 import Data.Map as Map
 import Data.Maybe (Maybe(..))
@@ -80,7 +80,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
       capped = uniform (defaultConfig { maxRetries = Just 5 })
       row status fails = (initialSvc 0.0) { status = status, fails = fails, restarts = fails }
       wordsOf services =
-        (stateDocOf capped (StateId "raised") (Map.fromFoldable services) Map.empty Map.empty).services
+        (stateDocOf capped (StateId "raised") (Map.fromFoldable services) Map.empty Map.empty Map.empty).services
 
     -- `in-backoff` promises another try. Parked, there will be none: the
     -- FH-2's daemon read `in-backoff` for a morning after giving up.
@@ -94,7 +94,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
 
     it "the row still says gaveUp, for a reader that wants to know why" $
       map (\(Tuple name r) -> Tuple name r.gaveUp)
-        (stateDocOf capped (StateId "raised") (Map.fromFoldable [ Tuple (sid "b") (row InBackoff 5) ]) Map.empty Map.empty).supervision
+        (stateDocOf capped (StateId "raised") (Map.fromFoldable [ Tuple (sid "b") (row InBackoff 5) ]) Map.empty Map.empty Map.empty).supervision
         `shouldEqual` [ Tuple "b" true ]
 
   describe "what docker prints is a group document" do
