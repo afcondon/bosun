@@ -1,20 +1,6 @@
 {
   "servers": [
     {
-      "id": 26,
-      "projectId": 55,
-      "projectName": "polyglot-deploy",
-      "role": "edge",
-      "port": 80,
-      "url": "http://localhost",
-      "startCommand": "cd /Users/afc/work/afc-work/polyglot/polyglot-deploy && docker compose --profile core up -d",
-      "description": "Docker Compose edge router (Lua/Nginx) fronting all showcase services. core profile brings up the minimal baseline (edge + website). Other profiles: minard, tidal, hypo, sankey, wasm, libs, showcases, full. Profile choice depends on what the user actually wants running. NOT TESTED in this session — would require bringing up Docker containers.",
-      "environment": "macmini-docker",
-      "prerequisites": null,
-      "host": "macmini",
-      "tailscaleName": "andrews-mac-mini"
-    },
-    {
       "id": 106,
       "projectId": 179,
       "projectName": "Specimen",
@@ -163,20 +149,6 @@
       "url": "http://localhost:3030",
       "startCommand": "cd /Users/afc/work/afc-work/ShapedSteer/shaped-steer && npx serve public -p 3030",
       "description": "ShapedSteer DAG workbench — static frontend. Path verified 2026-04-15.",
-      "environment": "mbp-native",
-      "prerequisites": null,
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro"
-    },
-    {
-      "id": 54,
-      "projectId": 134,
-      "projectName": "Polyglot",
-      "role": "blog",
-      "port": 3041,
-      "url": "http://localhost:3041",
-      "startCommand": "cd /Users/afc/work/afc-work/polyglot/purescript-polyglot-site/blog && npx serve public -p 3041",
-      "description": "Polyglot blog (Halogen, with embedded showcase components). Sourced from purescript-polyglot/.claude/commands/deploy.md 2026-04-15 — not retested this session.",
       "environment": "mbp-native",
       "prerequisites": null,
       "host": "mbp",
@@ -373,19 +345,6 @@
       "id": 159,
       "projectName": "Amphora",
       "projectId": 250
-    },
-    {
-      "role": "website",
-      "port": 3040,
-      "url": "http://localhost:3040",
-      "startCommand": "cd /Users/afc/work/afc-work/polyglot/purescript-polyglot-site/site/website && npx serve public -p 3040",
-      "description": "Polyglot website (Halogen, main hylograph.net content). Sourced from purescript-polyglot/.claude/commands/deploy.md 2026-04-15 — not retested this session.",
-      "host": "mbp",
-      "tailscaleName": "andrews-macbook-pro",
-      "environment": "mbp-native",
-      "id": 160,
-      "projectName": "Polyglot",
-      "projectId": 134
     },
     {
       "role": "frontend",
@@ -908,6 +867,6 @@
       "projectId": 121
     }
   ],
-  "count": 68,
+  "count": 65,
   "collisions": {}
 }

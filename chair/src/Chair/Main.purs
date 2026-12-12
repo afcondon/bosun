@@ -419,9 +419,9 @@ fetchServeState = do
 
 -- ── projects (the picker) ────────────────────────────────────────────────────
 
--- The three live deployments — each backed by its own `bosun supervise` daemon
--- on its own port (B-model: one group at a time). The two polyglot entries are
--- safe engine fixtures (spawning them never touches anything real). Atlantis is
+-- The live deployments — each backed by its own `bosun supervise` daemon on its
+-- own port (B-model: one group at a time). The two polyglot entries went with
+-- the polyglot site, redundant since 2026-12-12 (AC). Atlantis is
 -- the REAL live-coding rig: its compose carries the actual es9-daemon /
 -- link-spike / fh2-daemon / purerl-tidal / calypso launch commands, so arming
 -- it and raising the group starts the real rig (and touches ES-9 / FH-2
@@ -429,21 +429,7 @@ fetchServeState = do
 -- raised deliberately from the Chair — the DeepStar-replacement path.
 deployments :: Array Project
 deployments =
-  [ { key: "polyglot-mbp"
-    , label: "Polyglot · MBP"
-    , blurb: "native processes — website (Go static-httpd) · 2× python · julia atlas (supervise :3996)"
-    , compose: fixturesDir <> "/polyglot-up/compose.yml"
-    , registry: fixturesDir <> "/polyglot-up/registry.json"
-    , supervise: Just 3996
-    }
-  , { key: "polyglot-macmini"
-    , label: "Polyglot · MacMini"
-    , blurb: "containers — edge + website over ssh docker, Funnel-published (bosun docker :3995)"
-    , compose: fixturesDir <> "/polyglot-core/compose.yml"
-    , registry: fixturesDir <> "/polyglot-core/registry.json"
-    , supervise: Just 3995
-    }
-  , { key: "atlantis"
+  [ { key: "atlantis"
     , label: "Atlantis · live-coding rig"
     , blurb: "process tier — es9 · link · fh2 · purerl-tidal · calypso (supervise :3994)"
     , compose: fixturesDir <> "/atlantis/compose.yml"
