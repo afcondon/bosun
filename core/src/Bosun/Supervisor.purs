@@ -475,11 +475,14 @@ gaveUp ps sid s = case (cfgFor ps sid).maxRetries of
 -- |
 -- |   * `Parked` — someone parked it (`POST /control/park?service=`): stopped,
 -- |     and kept down until it is restarted.
--- |   * `WaitingOn d` — it depends on `d`, and `d` is parked, has given up, or
--- |     is itself waiting, and is not up. Launching it would only watch it
--- |     fail: on 2026-12-12 `fh2-drumkit` was relaunched 1,842 times while
--- |     `fh2-daemon`, its dependency, had given up because the FH-2 was
--- |     unplugged. `depends_on` ordered the boot and said nothing more.
+-- |   * `WaitingOn d` — it depends on `d`, and `d` is not up and is parked,
+-- |     waiting itself, or has failed since it last ran (retrying, or given
+-- |     up). Launching it would only watch it fail: on 2026-12-12
+-- |     `fh2-drumkit` was relaunched 1,842 times while `fh2-daemon`, its
+-- |     dependency, had given up because the FH-2 was unplugged, and 8 more
+-- |     while the daemon spent its retries. `depends_on` ordered the boot and
+-- |     said nothing more. A dependency on its FIRST boot (no fails yet) holds
+-- |     nothing back, so the order of a bring-up is unchanged.
 data Holdback = Parked | WaitingOn ServiceId
 derive instance Eq Holdback
 derive instance Generic Holdback _
@@ -519,10 +522,12 @@ holdbacks ps parked svcs st = settle (A.length ids + 1) start
         Just d -> Map.insert sid (WaitingOn d) acc
         Nothing -> acc
 
-  blocking m d = not (up d) && (Map.member d m || spent d)
+  blocking m d = not (up d) && (Map.member d m || failing d)
 
-  spent d = case Map.lookup d st of
-    Just s -> gaveUp ps d s
+  -- Failed since it last ran: `fails` is cleared whenever it runs. `gaveUp`
+  -- too, for a cap of 0, under which a service gives up with no fail counted.
+  failing d = case Map.lookup d st of
+    Just s -> s.fails > 0 || gaveUp ps d s
     Nothing -> false
 
   up d = case Map.lookup d st of

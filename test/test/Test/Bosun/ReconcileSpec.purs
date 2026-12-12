@@ -8,7 +8,7 @@ module Test.Bosun.ReconcileSpec where
 
 import Prelude
 
-import Bosun.Atoms (Locality(..), lockedHost, AbsPath, Port, RoutePath, ServiceId, mkAbsPath, mkHost, mkPort, mkProjectId, mkRoutePath, mkServiceId)
+import Bosun.Atoms (Locality(..), AbsPath, Port, RoutePath, ServiceId, mkAbsPath, mkHost, mkPort, mkProjectId, mkRoutePath, mkServiceId)
 import Bosun.Executor (BuildContext(..), ContainerSpec(..), Executor(..), ImageRef(..))
 import Bosun.Reachability (hostPort, noNetwork)
 import Bosun.Health (BaseRestart(..), Probe(..))

@@ -32,7 +32,7 @@ module Bosun.Report
 import Prelude
 
 import Bosun.Apply (Command(..), StagedCommand)
-import Bosun.Atoms (Host, ServiceId, renderLocality, unEnvVar, unHost, unPort, unRoutePath, unServiceId, unUrl)
+import Bosun.Atoms (ServiceId, renderLocality, unEnvVar, unHost, unPort, unRoutePath, unServiceId, unUrl)
 import Bosun.Edge (Gate)
 import Bosun.Error (DeployError(..), SdiViolation(..))
 import Bosun.Health (Probe(..))
@@ -48,7 +48,7 @@ import Bosun.Supervisor (AddressMiss(..))
 import Data.Array (filter, groupBy, length, mapWithIndex, null, sortWith)
 import Data.Array.NonEmpty as NEA
 import Data.Foldable (intercalate)
-import Data.Maybe (Maybe, fromMaybe, maybe)
+import Data.Maybe (fromMaybe, maybe)
 import Data.Tuple (Tuple(..))
 
 renderError :: DeployError -> String

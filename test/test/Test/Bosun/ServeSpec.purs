@@ -9,7 +9,7 @@ module Test.Bosun.ServeSpec where
 
 import Prelude
 
-import Bosun.Atoms (Locality(..), lockedHost, AbsPath, Port, mkAbsPath, mkHost, mkPort)
+import Bosun.Atoms (Locality(..), AbsPath, Port, mkAbsPath, mkHost, mkPort)
 import Bosun.Error (SdiViolation(..))
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
 import Bosun.Health (Probe(..))

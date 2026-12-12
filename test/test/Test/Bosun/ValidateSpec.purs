@@ -6,7 +6,7 @@ module Test.Bosun.ValidateSpec where
 
 import Prelude
 
-import Bosun.Atoms (Locality(..), lockedHost, Port, mkHost, mkPort, mkRoutePath, mkServiceId)
+import Bosun.Atoms (Locality(..), Port, mkHost, mkPort, mkRoutePath, mkServiceId)
 import Bosun.Edge (Gate(..), Requirement(..))
 import Bosun.Error (DeployError(..))
 import Bosun.Executor (Executor(..))

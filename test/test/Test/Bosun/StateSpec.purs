@@ -20,7 +20,7 @@ import Bosun.CLI.Supervise (stateDocOf)
 import Bosun.Plan (Status(..))
 import Bosun.Protocol.ServeState (readServeState)
 import Bosun.Protocol.State (group, groupOf, readGroup, stateDoc)
-import Bosun.Supervisor (defaultConfig, initialSvc, uniform)
+import Bosun.Supervisor (Holdback(..), defaultConfig, initialSvc, uniform)
 import Data.Argonaut.Core (stringify)
 import Data.Argonaut.Parser (jsonParser)
 import Data.Array as Array
@@ -96,6 +96,20 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
       map (\(Tuple name r) -> Tuple name r.gaveUp)
         (stateDocOf capped (StateId "raised") (Map.fromFoldable [ Tuple (sid "b") (row InBackoff 5) ]) Map.empty Map.empty Map.empty).supervision
         `shouldEqual` [ Tuple "b" true ]
+
+  describe "the status word of a service that waits" do
+    let
+      capped = uniform (defaultConfig { maxRetries = Just 5 })
+      row status = (initialSvc 0.0) { status = status, restarts = 8 }
+      waiting = Map.fromFoldable [ Tuple (sid "kit") (WaitingOn (sid "daemon")) ]
+      doc services = stateDocOf capped (StateId "raised") (Map.fromFoldable services) Map.empty Map.empty waiting
+
+    -- fh2-drumkit, the MBP, 2026-12-12: its last try left it `failed`, and a
+    -- dashboard reading the word alone drew a fault while it only waited.
+    it "a waiting service is down, not failed, and its row names what it waits on" do
+      (doc [ Tuple (sid "kit") (row Failed) ]).services `shouldEqual` [ Tuple "kit" "down" ]
+      map (\(Tuple name r) -> Tuple name r.waitingOn) (doc [ Tuple (sid "kit") (row Failed) ]).supervision
+        `shouldEqual` [ Tuple "kit" (Just "daemon") ]
 
   describe "what docker prints is a group document" do
     let

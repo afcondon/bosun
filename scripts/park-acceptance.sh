@@ -132,6 +132,7 @@ touch "$WORK/unplugged"
 start_group
 wait_for 240 is True row pk-dev gaveUp && pass "pk-dev gave up after its retry cap" || fail "pk-dev never gave up: $(state | head -c 400)"
 wait_for 20 is pk-dev row pk-kit waitingOn && pass "pk-kit waits on pk-dev" || fail "pk-kit is not waiting: $(row pk-kit waitingOn)"
+[ "$(status pk-kit)" = down ] && pass "and reads down, not failed" || fail "a waiting pk-kit reads $(status pk-kit)"
 before=$(row pk-kit restarts); /bin/sleep 75; after=$(row pk-kit restarts)  # longer than one try: 60 s boot grace plus backoff
 [ "$before" = "$after" ] && pass "pk-kit is not relaunched while it waits (restarts $after)" || fail "pk-kit kept looping: restarts $before -> $after"
 [ "$(answers 18833)" = yes ] && pass "pk-other runs regardless" || fail "pk-other is down"
@@ -139,6 +140,8 @@ before=$(row pk-kit restarts); /bin/sleep 75; after=$(row pk-kit restarts)  # lo
 echo "2. plugged in, restart brings back the daemon and its dependant"
 rm -f "$WORK/unplugged"
 control "restart?service=pk-dev" | grep -q '"ok":true' && pass "restart accepted" || fail "restart refused"
+sleep 0.5
+[ "$(row pk-dev fails)" = 0 ] && [ "$(row pk-kit waitingOn)" = None ] && pass "the restart counts no failure, and pk-kit does not wait on it" || fail "after the restart: pk-dev fails=$(row pk-dev fails), pk-kit waitingOn=$(row pk-kit waitingOn)"
 wait_for 30 answers 18831 && pass "pk-dev answers" || fail "pk-dev did not come back"
 wait_for 120 answers 18832 && pass "pk-kit answers once pk-dev does (a try that loses the race is judged after its boot grace)" || fail "pk-kit did not follow"
 [ "$(row pk-kit waitingOn)" = None ] && pass "pk-kit no longer waits" || fail "pk-kit still says it waits: $(row pk-kit waitingOn)"

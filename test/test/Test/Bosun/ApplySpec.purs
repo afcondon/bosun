@@ -11,7 +11,7 @@ import Prelude
 import Bosun.Apply (Command(..), applyScript, downScript)
 import Bosun.ProcessTitle (mkGroupName)
 import Bosun.Artifact (Artifact(..), mkRef)
-import Bosun.Atoms (Locality(..), lockedHost, AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkHost, mkPort, mkServiceId)
+import Bosun.Atoms (Locality(..), AbsPath, EnvVar, Port, mkAbsPath, mkDomain, mkEnvVar, mkHost, mkPort, mkServiceId)
 import Bosun.Reachability (Address(..), BindScope(..), Reachability(..), hostPort)
 import Bosun.Target (defaultTargets)
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))

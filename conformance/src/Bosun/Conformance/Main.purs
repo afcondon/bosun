@@ -10,7 +10,7 @@ module Bosun.Conformance.Main where
 
 import Prelude
 
-import Bosun.Atoms (Locality(..), lockedHost, AbsPath, Port, mkAbsPath, mkHost, mkPort, mkProjectId, mkServiceId)
+import Bosun.Atoms (Locality(..), AbsPath, Port, mkAbsPath, mkHost, mkPort, mkProjectId, mkServiceId)
 import Bosun.Edge (Gate(..), Requirement(..))
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
 import Bosun.Reachability (hostPort, noNetwork)

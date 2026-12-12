@@ -235,9 +235,11 @@ ordered the boot and said nothing more. Three changes, held to by
 `scripts/park-acceptance.sh`:
 
 - **A dependant waits** while a dependency it requires (anything but `Wants`
-  and `PartOf`) is parked, has given up, or is waiting itself, and is not up.
-  It is not launched; a running dependant is left alone. `/state`'s
-  supervision row says `"waitingOn": "<id>"`.
+  and `PartOf`) is not up and is parked, waiting itself, or has failed since
+  it last ran: retrying or given up. A first boot holds nothing back. A
+  waiting service is not launched, its status word is `down`, and `/state`'s
+  supervision row says `"waitingOn": "<id>"`. A running dependant is left
+  alone. A `restart` counts no failure, so it does not make dependants wait.
 - **`park`** stops one service and keeps it down, through `down` and `up` of the
   group, until `restart?service=` unparks it. `/state` says `"parked": true`.
   Parking is held in memory: a supervisor restart forgets it, and a service

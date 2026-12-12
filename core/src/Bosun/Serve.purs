@@ -54,7 +54,7 @@ module Bosun.Serve
 
 import Prelude
 
-import Bosun.Atoms (Host, Locality(..), Port, mkHost, mkPort, unAbsPath, unHost, unPort, unServiceId)
+import Bosun.Atoms (Locality(..), Port, mkHost, mkPort, unAbsPath, unHost, unPort, unServiceId)
 import Bosun.Error (SdiViolation(..))
 import Bosun.Executor (Executor(..))
 import Bosun.Exposure (Exposure(..))

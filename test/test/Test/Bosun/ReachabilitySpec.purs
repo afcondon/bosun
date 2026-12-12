@@ -12,7 +12,7 @@ module Test.Bosun.ReachabilitySpec where
 
 import Prelude
 
-import Bosun.Atoms (Locality(..), lockedHost, Host, Port, mkHost, mkPort, mkServiceId)
+import Bosun.Atoms (Locality(..), Host, Port, mkHost, mkPort, mkServiceId)
 import Bosun.Error (DeployError(..))
 import Bosun.Executor (Executor(..))
 import Bosun.Health (Probe(..), defaultRestart)

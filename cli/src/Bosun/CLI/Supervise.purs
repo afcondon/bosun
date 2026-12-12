@@ -245,7 +245,7 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       policies cfg (map (\sv -> Tuple sv.id sv.restart) (deploymentServices d))
 
     runOne sc = case sc.command of
-      Manual note -> log ("  · skip (manual): " <> note)
+      Manual why -> log ("  · skip (manual): " <> why)
       HostGroup hosting | hostsGroups -> hostHere hosting
       command -> do
         let line = renderCommand command
@@ -282,8 +282,8 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
     -- with an exit code and that is a real signal for them.
     runStop :: StagedCommand -> Effect (Maybe (Tuple ServiceId TeardownVerdict))
     runStop sc = case sc.command of
-      Manual note -> do
-        log ("  · skip (manual): " <> note)
+      Manual why -> do
+        log ("  · skip (manual): " <> why)
         pure Nothing
       -- Stop a service that declares its group: the group hosted here, and
       -- the plain stop as well, for a generation launched as a process. The
@@ -587,6 +587,11 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
             _ -> pure []
           if A.all (\(Tuple _ v) -> reapSettled v) cleared then do
             enactPlan ("restart " <> arg) now (Map.insert sid Failed observed)
+            -- The forced `Failed` is how the planner is told to relaunch, not
+            -- a failure: the tick counted it as one. Uncounted, the service
+            -- keeps its whole budget, and what depends on it does not read
+            -- it as retrying and wait on it (2026-12-12).
+            Ref.modify_ (clearFails [ sid ]) supRef
             note ("restart: " <> arg <> restartDetail holding)
           else
             fail
@@ -914,9 +919,18 @@ stateDocOf ps phase st td holders hb =
   -- `in-backoff` promises another try, and there will be none. `failed` is a
   -- word every reader already draws as down. While its last try is still
   -- booting it stays `starting`, which is true.
-  statusWord sid s = case s.status of
-    InBackoff | gaveUp ps sid s -> statusToken Failed
-    status -> statusToken status
+  --
+  -- A service WAITING on a dependency is `down`, whatever its last try left
+  -- behind. It is not running, and it is not a fault of its own: nothing is
+  -- wrong with it that relaunching it would fix. Its row's `waitingOn` names
+  -- what it waits for. Read as `failed` it drew as a fault on any dashboard
+  -- that reads the word alone (fh2-drumkit, the MBP, 2026-12-12).
+  statusWord sid s = case Map.lookup sid hb, s.status of
+    Just (WaitingOn _), Running -> statusToken Running
+    Just (WaitingOn _), CompletedOk -> statusToken CompletedOk
+    Just (WaitingOn _), _ -> statusToken Down
+    _, InBackoff | gaveUp ps sid s -> statusToken Failed
+    _, status -> statusToken status
 
 statusToken :: Status -> String
 statusToken = case _ of

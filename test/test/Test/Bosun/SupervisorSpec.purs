@@ -13,7 +13,7 @@ import Bosun.Plan (Reason(..), Status(..))
 import Bosun.Service (Deployment, Service, mkDeployment, unValidatedDeployment)
 import Bosun.Report (renderAddressMiss)
 import Bosun.Serve (controlPort)
-import Bosun.Supervisor (AddressMiss(..), Holdback(..), Observation, holdBack, holdbacks, Policies, SupConfig, SvcState, addressService, backoffMs, cfgFor, emptySupState, forgetLaunches, initialSvc, policies, policyConfig, recordLaunches, refine, superviseDiff, uniform)
+import Bosun.Supervisor (AddressMiss(..), Holdback(..), Observation, holdBack, holdbacks, SupConfig, SvcState, addressService, backoffMs, cfgFor, emptySupState, forgetLaunches, initialSvc, policies, policyConfig, recordLaunches, refine, superviseDiff, uniform)
 import Bosun.Validate (validate)
 import Data.Either (Either(..))
 import Data.Map (Map)
@@ -61,8 +61,8 @@ cfg :: SupConfig
 cfg = { bootGraceMs: 60000.0, backoffBaseMs: 5000.0, backoffMaxMs: 60000.0, maxRetries: Nothing }
 
 -- Refine a single service and read back its refined status (as a token) + state.
-one :: SupConfig -> Number -> SvcState -> Observation -> { status :: String, svc :: SvcState }
-one c now prev o =
+tickOnce :: SupConfig -> Number -> SvcState -> Observation -> { status :: String, svc :: SvcState }
+tickOnce c now prev o =
   let r = refine (uniform c) now (Map.singleton (sid "x") prev) (Map.singleton (sid "x") o)
   in { status: tok (fromMaybe Down (Map.lookup (sid "x") r.snapshot))
      , svc: fromMaybe (initialSvc now) (Map.lookup (sid "x") r.state)
@@ -75,11 +75,11 @@ spec = describe "Bosun.Supervisor" do
 
     it "launched + group alive + not ready ⇒ Starting (the storm fix: no relaunch)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Starting }
-      (one cfg 2000.0 prev { ready: Down, groupAlive: true }).status `shouldEqual` "starting"
+      (tickOnce cfg 2000.0 prev { ready: Down, groupAlive: true }).status `shouldEqual` "starting"
 
     it "launched + group GONE ⇒ Failed (a crash ⇒ Restart)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Running }
-      (one cfg 2000.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
+      (tickOnce cfg 2000.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
 
     -- The pair below is the whole of the distinction, and the absence of the
     -- second one is what let the relaunch storm through: `reconcile` runs on
@@ -91,50 +91,50 @@ spec = describe "Bosun.Supervisor" do
     -- whether the service was ever seen up under THIS launch.
     it "launched, group not visible YET, never seen up ⇒ Starting (not a crash)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Down }
-      (one cfg 1000.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "starting"
+      (tickOnce cfg 1000.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "starting"
 
     it "…and the grace is spent, not indefinite: past it, the same reading is Failed" do
       let prev = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Down }
-      (one cfg 61001.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
+      (tickOnce cfg 61001.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
 
     it "…while a relaunch after a crash gets the grace again (status Failed, not Running)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Failed }
-      (one cfg 1500.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "starting"
+      (tickOnce cfg 1500.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "starting"
 
     it "never launched + down ⇒ Down (bring it up)" do
-      (one cfg 2000.0 (initialSvc 0.0) { ready: Down, groupAlive: false }).status `shouldEqual` "down"
+      (tickOnce cfg 2000.0 (initialSvc 0.0) { ready: Down, groupAlive: false }).status `shouldEqual` "down"
 
     it "adopted (never launched here, seen up) + group gone ⇒ Failed: a crash, not a first start" do
       let adopted = (initialSvc 0.0) { status = Running }
-      (one cfg 2000.0 adopted { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
+      (tickOnce cfg 2000.0 adopted { ready: Down, groupAlive: false }).status `shouldEqual` "failed"
 
     it "ready ⇒ Running, and recovery resets fails + clears the backoff window" do
       let prev = (initialSvc 0.0) { fails = 3, suspendedUntil = Just 9999.0, status = Failed }
-          r = one cfg 2000.0 prev { ready: Running, groupAlive: true }
+          r = tickOnce cfg 2000.0 prev { ready: Running, groupAlive: true }
       r.status `shouldEqual` "running"
       r.svc.fails `shouldEqual` 0
       r.svc.suspendedUntil `shouldEqual` Nothing
 
     it "within the backoff window ⇒ InBackoff (don't pile on a fast-crash loop)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 500.0, suspendedUntil = Just 5000.0, fails = 1 }
-      (one cfg 2000.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "in-backoff"
+      (tickOnce cfg 2000.0 prev { ready: Down, groupAlive: false }).status `shouldEqual` "in-backoff"
 
     it "alive but past boot-grace without binding ⇒ Failed (wedged)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 0.0, status = Starting }
-      (one cfg 61000.0 prev { ready: Down, groupAlive: true }).status `shouldEqual` "failed"
+      (tickOnce cfg 61000.0 prev { ready: Down, groupAlive: true }).status `shouldEqual` "failed"
 
     it "no probe but group alive ⇒ Running (process-exists is the signal)" do
       let prev = (initialSvc 0.0) { launchedAt = Just 1000.0 }
           o = { ready: Unknown (ProbeUnreachable "no probe"), groupAlive: true }
-      (one cfg 2000.0 prev o).status `shouldEqual` "running"
+      (tickOnce cfg 2000.0 prev o).status `shouldEqual` "running"
 
     it "since advances only when the refined status actually changes" do
       let downToStarting = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Down, since = 0.0 }
-          r1 = one cfg 2000.0 downToStarting { ready: Down, groupAlive: true }
+          r1 = tickOnce cfg 2000.0 downToStarting { ready: Down, groupAlive: true }
       r1.status `shouldEqual` "starting"
       r1.svc.since `shouldEqual` 2000.0
       let stillStarting = (initialSvc 0.0) { launchedAt = Just 1000.0, status = Starting, since = 2000.0 }
-          r2 = one cfg 5000.0 stillStarting { ready: Down, groupAlive: true }
+          r2 = tickOnce cfg 5000.0 stillStarting { ready: Down, groupAlive: true }
       r2.svc.since `shouldEqual` 2000.0
 
     it "regression: a slow-boot service does NOT storm — Starting every tick within grace" do
@@ -406,8 +406,19 @@ spec = describe "Bosun.Supervisor" do
       [ shown (holdbacks capped Set.empty svcs upAgain), shown (holdbacks capped Set.empty svcs bRunning) ]
         `shouldEqual` [ [], [] ]
 
-    it "a dependency still trying (under its cap) holds nothing back" do
-      let st = state [ Tuple "a" (at InBackoff 1), Tuple "b" (at Down 0) ]
+    -- The MBP, 2026-12-12: while fh2-daemon spent its five tries, fh2-drumkit
+    -- was relaunched 8 times. A dependency that has failed since it last ran
+    -- holds its dependant back while it retries, not only once it gives up.
+    it "a dependency retrying after a failure holds back what depends on it" do
+      let
+        backingOff = state [ Tuple "a" (at InBackoff 1), Tuple "b" (at Down 0) ]
+        retryBooting = state [ Tuple "a" (at Starting 1), Tuple "b" (at Failed 0) ]
+      [ shown (holdbacks capped Set.empty svcs backingOff), shown (holdbacks capped Set.empty svcs retryBooting) ]
+        `shouldEqual` [ [ "b (WaitingOn \"a\")", "c (WaitingOn \"b\")" ], [ "b (WaitingOn \"a\")", "c (WaitingOn \"b\")" ] ]
+
+    -- A first boot is not a failure: the order of a bring-up is unchanged.
+    it "a dependency on its first boot holds nothing back" do
+      let st = state [ Tuple "a" (at Starting 0), Tuple "b" (at Down 0) ]
       shown (holdbacks capped Set.empty svcs st) `shouldEqual` []
 
     it "holdBack makes a held-back Down or Failed read as backing off, and leaves a running one alone" do

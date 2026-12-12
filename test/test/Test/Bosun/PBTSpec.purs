@@ -13,7 +13,7 @@ module Test.Bosun.PBTSpec where
 
 import Prelude
 
-import Bosun.Atoms (Locality(..), lockedHost, AbsPath, ServiceId, mkAbsPath, mkHost, unPort, unServiceId)
+import Bosun.Atoms (Locality(..), AbsPath, ServiceId, mkAbsPath, mkHost, unPort, unServiceId)
 import Bosun.Edge (Requirement(..), Gate(..))
 import Bosun.Error (DeployError)
 import Bosun.Executor (ContainerSpec(..), Executor(..), ImageRef(..))
