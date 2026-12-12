@@ -50,7 +50,7 @@ import Bosun.ResidentAccess (Audience(..))
 import Bosun.Serve (controlPort)
 import Bosun.Service (Deployment, ValidatedDeployment, deploymentServices, unServiceRef, unValidatedDeployment)
 import Bosun.Substrate (TeardownVerdict(..), leaseEveryMs, pidLease, readTeardown, teardownSettled, teardownTag)
-import Bosun.Supervisor (Holdback(..), Launch, Policies, SuperviseDiff, SupConfig, SupState, SvcState, addressService, cfgFor, clearFails, defaultConfig, emptySupState, forgetLaunches, gaveUp, holdBack, holdbacks, policies, recordLaunches, refine, superviseDiff)
+import Bosun.Supervisor (Holdback(..), Launch, Policies, SuperviseDiff, SupConfig, SupState, SvcState, addressService, cfgFor, clearFails, defaultConfig, markUnproven, emptySupState, forgetLaunches, gaveUp, holdBack, holdbacks, policies, recordLaunches, refine, superviseDiff)
 import Bosun.Target (TargetMap)
 import Bosun.Validate (validate)
 import Bosun.Version (version)
@@ -569,10 +569,17 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
           -- just fixed the cause would get a single silent try. Pressing
           -- restart asserts the cause is fixed, and `fails` is exactly the
           -- accumulated belief that it is not.
+          -- What it gives back must not read as a first boot to its
+          -- dependants: one that was failing or parked stays `unproven`, and
+          -- holds them back, until it is up (Bosun.Supervisor.markUnproven).
+          wasParked <- Set.member sid <$> Ref.read parkedRef
+          wasFailing <- Ref.read supRef <#> \st -> case Map.lookup sid st of
+            Just s -> s.status /= Running && s.status /= CompletedOk && (s.fails > 0 || s.unproven)
+            Nothing -> false
           Ref.modify_ (clearFails [ sid ]) supRef
+          when (wasParked || wasFailing) (Ref.modify_ (markUnproven now [ sid ]) supRef)
           -- A restart is also how a parked service comes back: the same
           -- gesture as for one that spent its retry cap.
-          wasParked <- Set.member sid <$> Ref.read parkedRef
           Ref.modify_ (Set.delete sid) parkedRef
           when wasParked (note ("restart: " <> arg <> " is no longer parked"))
           holding <- Ref.read pendingHolding

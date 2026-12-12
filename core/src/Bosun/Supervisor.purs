@@ -52,6 +52,7 @@ module Bosun.Supervisor
   , superviseDiff
   , forgetLaunches
   , clearFails
+  , markUnproven
   , AddressMiss(..)
   , addressService
   , gaveUp
@@ -100,9 +101,13 @@ type Observation =
 -- | badge the Chair renders (ADR D-S1); `fails` is the consecutive-failure count
 -- | that drives exponential backoff and resets the moment the service is healthy
 -- | again. `since` is the last-transition timestamp (the badge's "Xs ago").
+-- | `unproven` marks a service relaunched by an operator after it had failed
+-- | or been parked: its `fails` were given back, but nothing yet shows the
+-- | cause is gone. It holds dependants back until the service is up.
 type SvcState =
   { restarts       :: Int
   , fails          :: Int
+  , unproven       :: Boolean
   , launchedAt     :: Maybe Millis
   , suspendedUntil :: Maybe Millis
   , status         :: Status
@@ -196,6 +201,7 @@ initialSvc :: Millis -> SvcState
 initialSvc now =
   { restarts: 0
   , fails: 0
+  , unproven: false
   , launchedAt: Nothing
   , suspendedUntil: Nothing
   , status: Down
@@ -329,8 +335,8 @@ transition :: Millis -> SvcState -> Status -> SvcState
 transition now s refined =
   let
     reset = case refined of
-      Running -> s { fails = 0, suspendedUntil = Nothing }
-      CompletedOk -> s { fails = 0, suspendedUntil = Nothing }
+      Running -> s { fails = 0, unproven = false, suspendedUntil = Nothing }
+      CompletedOk -> s { fails = 0, unproven = false, suspendedUntil = Nothing }
       _ -> s
   in
     reset
@@ -459,6 +465,17 @@ superviseDiff old new =
 clearFails :: Array ServiceId -> SupState -> SupState
 clearFails ids st = foldr (Map.update (\s -> Just s { fails = 0, suspendedUntil = Nothing })) st ids
 
+-- | Mark a service relaunched by an operator after it had failed (or been
+-- | parked) as `unproven`: its dependants wait until it is up. `clearFails`
+-- | gives its retry budget back, which erased the only sign that it was not
+-- | working, so its first try read as a first boot and launched what depends
+-- | on it: on 2026-12-12 `fh2-drumkit` ran for 70 s, launched twice, against
+-- | an `fh2-daemon` relaunched with the FH-2 still unplugged.
+-- | A parked service has no record (parking forgets its launches), so one is
+-- | made for it.
+markUnproven :: Millis -> Array ServiceId -> SupState -> SupState
+markUnproven now ids st = foldr (\sid acc -> Map.insert sid ((lookupSvc now sid acc) { unproven = true }) acc) st ids
+
 forgetLaunches :: Array ServiceId -> SupState -> SupState
 forgetLaunches ids st = foldr Map.delete st ids
 
@@ -481,8 +498,10 @@ gaveUp ps sid s = case (cfgFor ps sid).maxRetries of
 -- |     `fh2-drumkit` was relaunched 1,842 times while `fh2-daemon`, its
 -- |     dependency, had given up because the FH-2 was unplugged, and 8 more
 -- |     while the daemon spent its retries. `depends_on` ordered the boot and
--- |     said nothing more. A dependency on its FIRST boot (no fails yet) holds
--- |     nothing back, so the order of a bring-up is unchanged.
+-- |     said nothing more. A dependency relaunched by an operator after
+-- |     failing or being parked (`unproven`) holds them back until it is up.
+-- |     A dependency on its FIRST boot (no fails yet) holds nothing back, so
+-- |     the order of a bring-up is unchanged.
 data Holdback = Parked | WaitingOn ServiceId
 derive instance Eq Holdback
 derive instance Generic Holdback _
@@ -526,8 +545,9 @@ holdbacks ps parked svcs st = settle (A.length ids + 1) start
 
   -- Failed since it last ran: `fails` is cleared whenever it runs. `gaveUp`
   -- too, for a cap of 0, under which a service gives up with no fail counted.
+  -- And `unproven`: relaunched after failing, with its fails given back.
   failing d = case Map.lookup d st of
-    Just s -> s.fails > 0 || gaveUp ps d s
+    Just s -> s.fails > 0 || s.unproven || gaveUp ps d s
     Nothing -> false
 
   up d = case Map.lookup d st of

@@ -5,7 +5,8 @@
 #   a dependant waits while its dependency has given up, instead of looping
 #     (fh2-drumkit was relaunched 1,842 times while fh2-daemon had given up);
 #   a service can be parked, kept down until it is restarted, and `restart`
-#     brings it back, with what depends on it;
+#     brings it back, with what depends on it, which waits until it is up:
+#     relaunched still unplugged, it must not start its dependants;
 #   a held group whose services are already running takes them over when its
 #     supervisor restarts, instead of leaving them unwatched.
 #
@@ -141,9 +142,10 @@ echo "2. plugged in, restart brings back the daemon and its dependant"
 rm -f "$WORK/unplugged"
 control "restart?service=pk-dev" | grep -q '"ok":true' && pass "restart accepted" || fail "restart refused"
 sleep 0.5
-[ "$(row pk-dev fails)" = 0 ] && [ "$(row pk-kit waitingOn)" = None ] && pass "the restart counts no failure, and pk-kit does not wait on it" || fail "after the restart: pk-dev fails=$(row pk-dev fails), pk-kit waitingOn=$(row pk-kit waitingOn)"
+[ "$(row pk-dev fails)" = 0 ] && pass "the restart counts no failure" || fail "after the restart: pk-dev fails=$(row pk-dev fails)"
+[ "$(row pk-kit waitingOn)" = pk-dev ] && pass "pk-kit waits until pk-dev, relaunched after giving up, is up" || fail "pk-kit is not waiting on the relaunched pk-dev: $(row pk-kit waitingOn)"
 wait_for 30 answers 18831 && pass "pk-dev answers" || fail "pk-dev did not come back"
-wait_for 120 answers 18832 && pass "pk-kit answers once pk-dev does (a try that loses the race is judged after its boot grace)" || fail "pk-kit did not follow"
+wait_for 120 answers 18832 && pass "pk-kit answers once pk-dev is up" || fail "pk-kit did not follow"
 [ "$(row pk-kit waitingOn)" = None ] && pass "pk-kit no longer waits" || fail "pk-kit still says it waits: $(row pk-kit waitingOn)"
 
 echo "3. park the daemon"
@@ -167,9 +169,19 @@ control down >/dev/null; control up >/dev/null; /bin/sleep 5
 [ "$(answers 18833)" = yes ] && pass "pk-other came back up" || fail "pk-other is down after up"
 grep -q 'pk-dev — NOT STOPPED' "$WORK/supervise.log" && fail "lowering reported the parked pk-dev as not stopped" || pass "lowering reads the parked pk-dev as already down"
 
-echo "5. restart unparks"
+echo "5. restart unparks; still unplugged, the dependant keeps waiting"
+echo "   (the brief of 2026-12-12: fh2-drumkit ran 70 s against an fh2-daemon relaunched unplugged)"
+touch "$WORK/unplugged"
+kit_restarts=$(row pk-kit restarts)
 answer="$(control "restart?service=pk-dev")"
 echo "$answer" | grep -q 'no longer parked' && pass "the restart says it unparked pk-dev" || fail "restart answer: $answer"
+/bin/sleep 1
+[ "$(row pk-kit waitingOn)" = pk-dev ] && pass "pk-kit waits on the relaunched pk-dev" || fail "pk-kit stopped waiting: $(row pk-kit waitingOn)"
+/bin/sleep 20
+[ "$(answers 18832)" = no ] && [ "$(row pk-kit restarts)" = "$kit_restarts" ] && [ "$(row pk-kit waitingOn)" = pk-dev ] \
+  && pass "pk-kit is not launched while pk-dev's first try is under way" || fail "pk-kit was launched: restarts $kit_restarts -> $(row pk-kit restarts), waitingOn=$(row pk-kit waitingOn)"
+rm -f "$WORK/unplugged"
+control "restart?service=pk-dev" | grep -q '"ok":true' && pass "plugged in, restarted again" || fail "second restart refused"
 wait_for 30 answers 18831 && pass "pk-dev answers" || fail "pk-dev did not come back"
 wait_for 120 answers 18832 && pass "pk-kit follows" || fail "pk-kit did not follow"
 

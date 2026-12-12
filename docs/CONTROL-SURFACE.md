@@ -239,7 +239,11 @@ ordered the boot and said nothing more. Three changes, held to by
   it last ran: retrying or given up. A first boot holds nothing back. A
   waiting service is not launched, its status word is `down`, and `/state`'s
   supervision row says `"waitingOn": "<id>"`. A running dependant is left
-  alone. A `restart` counts no failure, so it does not make dependants wait.
+  alone. A `restart` counts no failure. But a restart of a service that had
+  failed or was parked does not read as a first boot: its dependants wait
+  until it is up, since nothing yet shows the cause is gone (an
+  `fh2-daemon` relaunched with the FH-2 unplugged started `fh2-drumkit`
+  for the 70 s its first try took to fail).
 - **`park`** stops one service and keeps it down, through `down` and `up` of the
   group, until `restart?service=` unparks it. `/state` says `"parked": true`.
   Parking is held in memory: a supervisor restart forgets it, and a service
