@@ -124,8 +124,10 @@ services:
         # ON THE BEAM since 2026-11-16, after Minard (11 Nov) and the Mini's root
         # (16 Nov) ran on it without trouble. To go back, replace `beam/bosun`
         # with `node cli/run.js` and POST :3990/control/reload. Either way the
-        # new supervisor reaps and relaunches all thirteen services, and
-        # Architeuthis's session-only state (record buffers, marks) goes.
+        # new supervisor adopts the services already running (since 4add799;
+        # a held group adopts a raised rig since 6417994; confirmed on the MBP
+        # at e715805, 2026-12-14, every pid unchanged), so Architeuthis's
+        # session-only state (record buffers, marks) survives a restart.
         command: beam/bosun supervise --port 3994 --held ${BOSUN_ROOT}/fixtures/atlantis/compose.yml ${BOSUN_ROOT}/fixtures/atlantis/registry.json
         # NOT YET hosted in the root's VM (D-B2), unlike Minard:
         # Atlantis moves last, on Andrew's word. To host it, add
