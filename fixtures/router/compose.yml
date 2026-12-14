@@ -82,7 +82,7 @@ services:
   brunel:
     x-bosun:
       host: mbp
-      # No depends_on: without `portfolio` only its Portfolio tab is empty,
+      # No depends_on: without `hobgoblin` only its Portfolio tab is empty,
       # and it says so in words.
       probe: tcp
       process:
@@ -91,21 +91,20 @@ services:
       expose:
         - host: 3082
 
-  # The portfolio tool's page, read by Brunel's Portfolio tab: the same
-  # service as the Mini's (registry row 217, every-machine; 2026-12-09, AC).
-  # Reads snapshots from ~/.cache/purescript-portfolio and the portfolio file
-  # under ~/work; observes nothing itself (a snapshot is only as new as the
-  # last `portfolio observe`). Binds 127.0.0.1. Its page looks for the
-  # executor's door (`portfolio-run --serve`, run by hand, never supervised)
-  # one port above, on :3039, which on this machine is Helm's hub in the
-  # Atlantis group.
-  portfolio:
+  # Hobgoblin's page (was the `portfolio` service until 2026-12-14), read by
+  # Brunel's Portfolio tab: the same service as the Mini's (registry row 217,
+  # every-machine; 2026-12-09, AC). Reads snapshots from ~/.cache/hobgoblin
+  # and the portfolio file under ~/work; observes nothing itself (a snapshot
+  # is only as new as the last `hobgoblin observe`). Binds 127.0.0.1. Its
+  # page looks for the executor's door (`hobgoblin-run --serve`, run by hand,
+  # never supervised) on :3042, the default in code.
+  hobgoblin:
     x-bosun:
       host: mbp
       probe: tcp
       process:
-        cwd: /Users/afc/work/afc-work/purescript-portfolio
-        command: node bin/portfolio.mjs serve --port 3038 --portfolio /Users/afc/work/afc-work/docs/afc-work.portfolio
+        cwd: /Users/afc/work/afc-work/hobgoblin
+        command: node bin/hobgoblin.mjs serve --port 3038 --portfolio /Users/afc/work/afc-work/docs/afc-work.portfolio
       expose:
         - host: 3038
 

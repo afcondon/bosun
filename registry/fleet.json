@@ -833,7 +833,7 @@
       "port": 3038,
       "url": "http://127.0.0.1:3038",
       "startCommand": "",
-      "description": "portfolio serve, on every machine (locality every-machine): the inventory and the tool own page, bound to 127.0.0.1 and read by that machine's Brunel (Portfolio tab). A plain service in each machine's Bosun root group (service portfolio in fixtures/router/compose.yml on the MBP, fixtures/macmini-router/compose.yml on the Mini). startCommand is empty because a supervisor runs it, and the paths differ per machine. Its page looks for the executor's door (portfolio-run --serve, run by hand) one port above, :3039.",
+      "description": "hobgoblin serve (the tool was called portfolio until 2026-12-14), on every machine (locality every-machine): the inventory and the tool's own page, bound to 127.0.0.1 and read by that machine's Brunel (Portfolio tab). A plain service in each machine's Bosun root group (service hobgoblin in fixtures/router/compose.yml on the MBP; on the Mini still service portfolio in fixtures/macmini-router/compose.yml until the Mini is switched). startCommand is empty because a supervisor runs it, and the paths differ per machine. Its page looks for the executor's door (hobgoblin-run --serve, run by hand) on :3042.",
       "environment": "native",
       "id": 217,
       "projectName": "PureScript portfolio: what exists where, and what is owed",
