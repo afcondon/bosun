@@ -226,3 +226,19 @@ services:
         command: PORT=3082 PORTFOLIO_URL=http://127.0.0.1:3038 node server/run.js
       expose:
         - host: 3082
+
+  # ── Factorization diagrams (added 2026-12-15) ───────────────────────────
+  # The demo page of purescript-diagrams (the Haskell diagrams port): static
+  # files only, built beforehand by `make` in demo/ (spago bundle → public/).
+  # Bosun builds nothing; this serves public/ as it stands. Binds 0.0.0.0 so
+  # the tailnet reaches it: http://andrews-mac-mini:3043/ (3037 is
+  # geode-web's, by its Makefile)
+  factorization-diagrams:
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/purescript-ports/purescript-diagrams/demo/public
+        command: /usr/bin/python3 -m http.server 3043 --bind 0.0.0.0
+      expose:
+        - host: 3043
