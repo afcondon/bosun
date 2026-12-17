@@ -29,7 +29,7 @@ workspace:
     bosun-cli:
       path: ../cli
     glassbox:
-      path: ../../../purescript-hylograph-libs/purescript-glassbox/core
+      path: ../../../purescript-hylograph-libs/purescript-glassbox
     hawser:
       path: ../../../purescript-hylograph-libs/purescript-hawser
     st:

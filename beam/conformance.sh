@@ -119,7 +119,7 @@ done
 # committed files were written by node (`make vectors` in purescript-glassbox).
 echo "==> glassbox vectors, regenerated on the BEAM"
 GLASSBOX="$(cd "$BOSUN/../../purescript-hylograph-libs/purescript-glassbox" && pwd)"
-for machine in "$GLASSBOX"/core/machines/*.json; do
+for machine in "$GLASSBOX"/machines/*.json; do
   name="$(basename "$machine" .json)"
   erl -noshell -pa "$HERE/ebin" -eval "
     {ok, A} = file:read_file(\"$machine\"),
