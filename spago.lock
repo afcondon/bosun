@@ -878,12 +878,14 @@
       }
     },
     "extra_packages": {
-      "glassbox": {
-        "path": "../../purescript-hylograph-libs/purescript-glassbox"
-      },
+      "glassbox": "0.1.0",
       "hawser": {
         "path": "../../purescript-hylograph-libs/purescript-hawser"
-      }
+      },
+      "hylograph-graph": "0.3.2",
+      "hylograph-layout": "0.7.1",
+      "hylograph-selection": "0.8.0",
+      "hylograph-transitions": "0.1.1"
     }
   },
   "packages": {
@@ -1446,8 +1448,9 @@
       ]
     },
     "glassbox": {
-      "type": "local",
-      "path": "../../purescript-hylograph-libs/purescript-glassbox",
+      "type": "registry",
+      "version": "0.1.0",
+      "integrity": "sha256-RuCSXzDJqcDNHDhz73aS4qnYa6ZawFFdt3GG/ulTmtI=",
       "dependencies": [
         "argonaut-core",
         "arrays",
@@ -1676,8 +1679,8 @@
     },
     "hylograph-graph": {
       "type": "registry",
-      "version": "0.3.0",
-      "integrity": "sha256-/0tXvvkDmwJ9VxFprJeE8QZB0Pyv6Aon362lhUWbP/I=",
+      "version": "0.3.2",
+      "integrity": "sha256-j8zZNmuSzYWxPlHaO7DQaqKb0ehNAQK+nDgTuGXw7p4=",
       "dependencies": [
         "arrays",
         "either",
@@ -1696,8 +1699,8 @@
     },
     "hylograph-layout": {
       "type": "registry",
-      "version": "0.3.0",
-      "integrity": "sha256-6EuhIjAuhls27XNmyPBqzNWtn3KIMJvmCv9uj3pZJhA=",
+      "version": "0.7.1",
+      "integrity": "sha256-/PH/d6d0J5DOLFXNMT46qL/J2gkT8lCsdasJnCvpJDs=",
       "dependencies": [
         "arrays",
         "either",
@@ -1710,6 +1713,7 @@
         "maybe",
         "numbers",
         "ordered-collections",
+        "orders",
         "prelude",
         "strings",
         "transformers",
@@ -1719,12 +1723,13 @@
     },
     "hylograph-selection": {
       "type": "registry",
-      "version": "0.5.1",
-      "integrity": "sha256-/cxTLlzBYBrQiL80+roo0irozdHAyf++31pd2sYUvOQ=",
+      "version": "0.8.0",
+      "integrity": "sha256-Gqnwdr+DyQqmoGtql9ixEesrVJihWO7l+acBTAnfpMI=",
       "dependencies": [
         "arrays",
         "colors",
         "contravariant",
+        "control",
         "datetime",
         "effect",
         "either",
@@ -1749,7 +1754,6 @@
         "typelevel-prelude",
         "unsafe-coerce",
         "web-dom",
-        "web-events",
         "web-html",
         "web-pointerevents",
         "web-uievents"
@@ -1757,8 +1761,8 @@
     },
     "hylograph-transitions": {
       "type": "registry",
-      "version": "0.1.0",
-      "integrity": "sha256-4OxA786UfwAbJYVyLKrbtR7Pc+B1chPKvYkmhh5ye04=",
+      "version": "0.1.1",
+      "integrity": "sha256-GBNkHj4E8qPHPwE98esVmDxsiStdr1IUjpvWyX7pEs4=",
       "dependencies": [
         "arrays",
         "control",

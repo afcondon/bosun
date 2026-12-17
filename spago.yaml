@@ -19,8 +19,11 @@ workspace:
     # Bosun is its first real host — the machine in `machines/` describes this
     # daemon's own group lifecycle. Note the coupling: a path dependency picks
     # up whatever branch that repo has checked out.
-    glassbox:
-      path: ../../purescript-hylograph-libs/purescript-glassbox
+    glassbox: "0.1.0"
     # Wire descriptions: `/state` is one (protocol/src/Bosun/Protocol/State.purs).
     hawser:
       path: ../../purescript-hylograph-libs/purescript-hawser
+    hylograph-graph: "0.3.2"
+    hylograph-layout: "0.7.1"
+    hylograph-selection: "0.8.0"
+    hylograph-transitions: "0.1.1"
