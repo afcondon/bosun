@@ -33,7 +33,8 @@ import Data.String as String
 import Data.Tuple (Tuple(..))
 import Effect.Class (liftEffect)
 import Glassbox.Spec (StateId(..))
-import Hawser.Value (Value(..))
+import Hawser.Refusal (printRefusal)
+import Hawser.Value (readJson, writeJson)
 import Test.Spec (Spec, describe, it)
 import Test.Spec.Assertions (fail, shouldEqual)
 
@@ -63,17 +64,15 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
     for_ superviseVectors \name ->
       it (name <> " reads both ways and says the same") do
         json <- liftEffect (readJsonFile ("protocol/vectors/state/" <> name <> ".json"))
-        let Value full = stateDoc
-        let Value reader = group
-        case full.fromJson json, readGroup json of
-          Just doc, Right read ->
-            stringify (reader.toJson read) `shouldEqual` stringify (reader.toJson (groupOf doc))
-          Nothing, _ -> fail "the supervise description refused it"
+        case readJson stateDoc json, readGroup json of
+          Right doc, Right read ->
+            stringify (writeJson group read) `shouldEqual` stringify (writeJson group (groupOf doc))
+          Left why, _ -> fail ("the supervise description refused it: " <> printRefusal why)
           _, Left why -> fail ("the group reader refused it: " <> why)
 
     it "the router's document is not a group document, and the refusal says why" do
       json <- liftEffect (readJsonFile "protocol/vectors/serve-state/live-mbp-serve-node.json")
-      readGroup json `shouldEqual` Left "no desired"
+      readGroup json `shouldEqual` Left "desired: missing"
 
   describe "the status word of a service that has given up" do
     let
@@ -141,8 +140,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
             `shouldEqual` [ Tuple "edge" (Just "healthy"), Tuple "site" (Just "check-error") ]
 
     it "is not a supervise document: it has no phase" do
-      let Value full = stateDoc
-      (jsonParser printed >>= (full.fromJson >>> either' "refused")) `shouldEqual` Left "refused"
+      (jsonParser printed >>= (readJson stateDoc >>> either' "refused")) `shouldEqual` Left "refused"
 
   describe "the router's document" do
     it "what the running router answered (2026-11-17) reads" do
@@ -177,7 +175,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
       json <- liftEffect (readJsonFile "protocol/vectors/serve-state/refused-no-rejected.json")
       isLeft (readServeState json) `shouldEqual` true
   where
-  either' :: forall a. String -> Maybe a -> Either String a
+  either' :: forall e a. String -> Either e a -> Either String a
   either' why = case _ of
-    Just a -> Right a
-    Nothing -> Left why
+    Right a -> Right a
+    Left _ -> Left why

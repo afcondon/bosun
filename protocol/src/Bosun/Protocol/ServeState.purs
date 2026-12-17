@@ -34,12 +34,14 @@ import Prelude
 
 import Data.Argonaut.Core (Json)
 import Data.Argonaut.Core as Json
-import Data.Either (Either, note)
+import Data.Either (Either(..), note)
 import Data.Maybe (Maybe)
 import Data.String as String
 import Hawser.Document as Document
-import Hawser.Message (Message(..), Shape(..), field, message, openRecordOf, optional)
-import Hawser.Value (Value(..), arrayOf, boolean, string, whole)
+import Hawser.Codec (readFields)
+import Hawser.Message (Message, field, fieldsOf, message, messageMeaning, messageName, messageShape, openRecordOf, optional)
+import Hawser.Refusal (printRefusal)
+import Hawser.Value (Value, arrayOf, boolean, string, whole, writeJson)
 
 -- | The whole document.
 type ServeState =
@@ -200,21 +202,20 @@ serveState :: Value ServeState
 serveState = openOf stateMessage
 
 openOf :: forall r. Message r -> Value r
-openOf (Message { name, shape }) = openRecordOf name shape
+openOf described = openRecordOf (messageName described) (messageShape described)
 
 -- | Read the router's document from parsed JSON, with the reason when it
 -- | cannot be read: the first top-level field that is missing or wrong.
 readServeState :: Json -> Either String ServeState
 readServeState json = do
   object <- note "not a JSON object" (Json.toObject json)
-  let Message { shape: Shape shape } = stateMessage
-  shape.fromJson object
+  case readFields (messageShape stateMessage) object of
+    Left refused -> Left (printRefusal refused)
+    Right read -> Right read
 
 -- | The document as the router answers it.
 printServeState :: ServeState -> String
-printServeState state = Json.stringify (value.toJson state)
-  where
-  Value value = serveState
+printServeState state = Json.stringify (writeJson serveState state)
 
 -- | The tables of `protocol/STATE.md`'s router section.
 document :: String
@@ -229,7 +230,7 @@ document = String.joinWith "\n\n"
   ]
   where
   section :: forall r. Message r -> String
-  section (Message { name, meaning, shape: Shape shape }) =
-    "### The " <> name <> "\n\n" <> meaning <> "\n\n"
+  section described =
+    "### The " <> messageName described <> "\n\n" <> messageMeaning described <> "\n\n"
       <> Document.tableWith [ "Field", "Holds", "Meaning" ]
-        (shape.fields <#> \described -> "| `" <> described.key <> "` | " <> described.says <> " | " <> described.meaning <> " |")
+        (fieldsOf (messageShape described) <#> \field' -> "| `" <> field'.key <> "` | " <> field'.says <> " | " <> field'.meaning <> " |")

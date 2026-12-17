@@ -52,14 +52,16 @@ import Prelude
 
 import Data.Argonaut.Core (Json)
 import Data.Argonaut.Core as Json
-import Data.Either (Either, note)
+import Data.Either (Either(..), note)
 import Data.Maybe (Maybe(..))
 import Data.String as String
 import Data.Tuple (Tuple(..))
 import Foreign.Object as Object
 import Hawser.Document as Document
-import Hawser.Message (Message(..), Shape(..), field, message, openRecordOf, optional)
-import Hawser.Value (Value(..), arrayOf, boolean, fromText, named, nullable, number, string, tableOf, whole)
+import Hawser.Codec (readFields)
+import Hawser.Message (Message, field, fieldsOf, message, messageMeaning, messageName, messageShape, openRecordOf, optional)
+import Hawser.Refusal (printRefusal)
+import Hawser.Value (Value, arrayOf, boolean, fromText, named, nullable, number, string, tableOf, whole, writeJson)
 
 -- | The whole document. `services` and the three tables beside it are keyed
 -- | by service id, in the order the supervisor holds them.
@@ -154,7 +156,7 @@ holder :: Value Holder
 holder = openOf holderMessage
 
 openOf :: forall r. Message r -> Value r
-openOf (Message { name, shape }) = openRecordOf name shape
+openOf described = openRecordOf (messageName described) (messageShape described)
 
 -- | The document as the daemon answers it.
 printState :: StateDoc -> String
@@ -165,7 +167,7 @@ printHolder :: Holder -> String
 printHolder = printWith holder
 
 printWith :: forall a. Value a -> a -> String
-printWith (Value value) = value.toJson >>> spaced
+printWith value = writeJson value >>> spaced
 
 -- | Read a document. `Nothing` when it is not JSON, lacks a described field,
 -- | or holds a value of another type in one. Undescribed fields are ignored.
@@ -249,8 +251,9 @@ progress = openOf progressMessage
 readGroup :: Json -> Either String Group
 readGroup json = do
   object <- note "not a JSON object" (Json.toObject json)
-  let Message { shape: Shape shape } = groupMessage
-  shape.fromJson object
+  case readFields (messageShape groupMessage) object of
+    Left refused -> Left (printRefusal refused)
+    Right read -> Right read
 
 -- | A group document in `/state`'s spacing. `docker` prints through this.
 printGroup :: Group -> String
@@ -318,7 +321,7 @@ document = String.joinWith "\n\n"
   ]
   where
   section :: forall r. Message r -> String
-  section (Message { name, meaning, shape: Shape shape }) =
-    "### The " <> name <> "\n\n" <> meaning <> "\n\n"
+  section described =
+    "### The " <> messageName described <> "\n\n" <> messageMeaning described <> "\n\n"
       <> Document.tableWith [ "Field", "Holds", "Meaning" ]
-        (shape.fields <#> \described -> "| `" <> described.key <> "` | " <> described.says <> " | " <> described.meaning <> " |")
+        (fieldsOf (messageShape described) <#> \field' -> "| `" <> field'.key <> "` | " <> field'.says <> " | " <> field'.meaning <> " |")
