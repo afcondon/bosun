@@ -1447,9 +1447,7 @@
       "foreign-object": {
         "path": "../../../purescript-backends/purerl-ports/foreign-object"
       },
-      "glassbox": {
-        "path": "../../../purescript-hylograph-libs/purescript-glassbox/core"
-      },
+      "glassbox": "0.1.0",
       "hawser": {
         "path": "../../../purescript-hylograph-libs/purescript-hawser"
       },
@@ -1804,16 +1802,20 @@
       ]
     },
     "glassbox": {
-      "type": "local",
-      "path": "../../../purescript-hylograph-libs/purescript-glassbox/core",
+      "type": "registry",
+      "version": "0.1.0",
+      "integrity": "sha256-RuCSXzDJqcDNHDhz73aS4qnYa6ZawFFdt3GG/ulTmtI=",
       "dependencies": [
         "argonaut-core",
         "arrays",
+        "bifunctors",
         "codec",
         "codec-argonaut",
+        "control",
         "either",
         "foldable-traversable",
         "foreign-object",
+        "integers",
         "maybe",
         "numbers",
         "ordered-collections",

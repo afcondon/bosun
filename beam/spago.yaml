@@ -28,8 +28,7 @@ workspace:
       path: ../adapters
     bosun-cli:
       path: ../cli
-    glassbox:
-      path: ../../../purescript-hylograph-libs/purescript-glassbox
+    glassbox: "0.1.0"
     hawser:
       path: ../../../purescript-hylograph-libs/purescript-hawser
     st:
