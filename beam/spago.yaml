@@ -13,6 +13,7 @@ package:
     - console
     - bosun-core
     - bosun-protocol
+    - bosun-state
     - bosun-adapters
     - bosun-cli
     - glassbox
@@ -24,6 +25,8 @@ workspace:
       path: ../core
     bosun-protocol:
       path: ../protocol
+    bosun-state:
+      path: ../state
     bosun-adapters:
       path: ../adapters
     bosun-cli:

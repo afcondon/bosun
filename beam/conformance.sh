@@ -57,12 +57,12 @@ for compose in "$BOSUN"/fixtures/*/compose.yml; do
   check "$name" "$TMP/$name.node" "$TMP/$name.beam"
 done
 
-# /state: every document in protocol/vectors/state, read and printed again
+# /state: every document in state/vectors/state, read and printed again
 # through the one description (Bosun.Protocol.State). Three things are held:
 # node and the BEAM agree; a document the daemon wrote comes back unchanged;
 # and one with an .expected file beside it comes back as that file says.
 echo "==> /state, the described document"
-for doc in "$BOSUN"/protocol/vectors/state/*.json; do
+for doc in "$BOSUN"/state/vectors/state/*.json; do
   name="state-$(basename "$doc" .json)"
   node --input-type=module -e "
     import { readFileSync } from 'node:fs';
@@ -76,7 +76,7 @@ for doc in "$BOSUN"/protocol/vectors/state/*.json; do
   if cmp -s "$TMP/$name.node" "$want"; then echo "  ✓ $name is what $(basename "$want") says"
   else echo "  ✗ $name: not what $(basename "$want") says"; diff <(head -c 4000 "$want") <(head -c 4000 "$TMP/$name.node") | head -6 | sed 's/^/      /' || true; fail=1; fi
 done
-ls "$BOSUN"/protocol/vectors/state/*.json >/dev/null 2>&1 || { echo "  ✗ no /state vectors found"; fail=1; }
+ls "$BOSUN"/state/vectors/state/*.json >/dev/null 2>&1 || { echo "  ✗ no /state vectors found"; fail=1; }
 
 # The two YAML readers: js-yaml on node, yamerl on the BEAM. Each reads the
 # same file through Bosun's own read edge, and the JSON each makes of it is
