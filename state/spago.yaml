@@ -18,3 +18,13 @@ package:
     - prelude
     - strings
     - tuples
+  test:
+    main: Test.Bosun.State.Main
+    dependencies:
+      - arrays
+      - console
+      - effect
+      - exceptions
+      - foldable-traversable
+      - node-buffer
+      - node-fs
