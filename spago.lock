@@ -190,32 +190,6 @@
           "dependencies": []
         }
       },
-      "bosun-state": {
-        "path": "state",
-        "core": {
-          "dependencies": [
-            "argonaut-core",
-            "either",
-            "foreign-object",
-            "hawser",
-            "maybe",
-            "prelude",
-            "strings",
-            "tuples"
-          ]
-        },
-        "test": {
-          "dependencies": [
-            "arrays",
-            "console",
-            "effect",
-            "exceptions",
-            "foldable-traversable",
-            "node-buffer",
-            "node-fs"
-          ]
-        }
-      },
       "bosun-test": {
         "path": "test",
         "core": {
@@ -902,6 +876,9 @@
       }
     },
     "extra_packages": {
+      "bosun-state": {
+        "path": "../purescript-bosun-state"
+      },
       "glassbox": "0.1.0",
       "hawser": "0.1.1",
       "hylograph-graph": "0.3.2",
@@ -1075,6 +1052,20 @@
         "either",
         "newtype",
         "prelude",
+        "tuples"
+      ]
+    },
+    "bosun-state": {
+      "type": "local",
+      "path": "../purescript-bosun-state",
+      "dependencies": [
+        "argonaut-core",
+        "either",
+        "foreign-object",
+        "hawser",
+        "maybe",
+        "prelude",
+        "strings",
         "tuples"
       ]
     },

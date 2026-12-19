@@ -125,7 +125,7 @@ name its scripts (`scripts/go-*.sh`); git history has them.
 | `core/` | pure: atoms, the typed IR, `reconcile` / `validate` / `plan` / `apply` (pure), `serve` admission, the supervisor's `refine` / `decide`, `Report`, `DeployError` |
 | `adapters/` | pure ingest per source (compose, registry, start-command) |
 | `protocol/` | the `/analyze` wire types the CLI and the Chair both speak |
-| `state/` | the `/state` wire contract (`bosun-state`): both documents, described once, with their vectors |
+| `../purescript-bosun-state` | the `/state` wire contract (`bosun-state`): its own repository, checked out beside this one and taken by path |
 | `cli/` | the `bosun` entrypoint + the **Effect edges** (`observe`, `apply`, the resident `serve` and `supervise` shims) + synchronous fs/yaml FFI |
 | `test/` | scenario corpus as tests + the PBT generators / fault injectors |
 | `conformance/` | I/O-free `Main`s run on node and the BEAM and diffed (the cross-backend gate) |

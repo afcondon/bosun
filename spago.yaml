@@ -20,7 +20,10 @@ workspace:
     # daemon's own group lifecycle. Note the coupling: a path dependency picks
     # up whatever branch that repo has checked out.
     glassbox: "0.1.0"
-    # Wire descriptions: `/state` is one (state/src/Bosun/Protocol/State.purs).
+    # Wire descriptions: `/state` is one, in its own repository beside this
+    # one (afcondon/purescript-bosun-state), taken by path until published.
+    bosun-state:
+      path: ../purescript-bosun-state
     hawser: "0.1.1"
     hylograph-graph: "0.3.2"
     hylograph-layout: "0.7.1"
