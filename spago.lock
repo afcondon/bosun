@@ -879,9 +879,7 @@
     },
     "extra_packages": {
       "glassbox": "0.1.0",
-      "hawser": {
-        "path": "../../purescript-hylograph-libs/purescript-hawser"
-      },
+      "hawser": "0.1.1",
       "hylograph-graph": "0.3.2",
       "hylograph-layout": "0.7.1",
       "hylograph-selection": "0.8.0",
@@ -1592,16 +1590,20 @@
       ]
     },
     "hawser": {
-      "type": "local",
-      "path": "../../purescript-hylograph-libs/purescript-hawser",
+      "type": "registry",
+      "version": "0.1.1",
+      "integrity": "sha256-LkH4baZX4TlJWx2KnuuH/adjBNxgJ6HZ1c0lbkHepNo=",
       "dependencies": [
         "argonaut-core",
         "arrays",
+        "const",
+        "control",
         "either",
         "foldable-traversable",
         "foreign-object",
         "integers",
         "maybe",
+        "newtype",
         "numbers",
         "prelude",
         "strings",
