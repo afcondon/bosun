@@ -9,6 +9,7 @@
             "bosun-cli",
             "bosun-core",
             "bosun-protocol",
+            "bosun-state",
             "console",
             "effect",
             "glassbox",
@@ -1423,6 +1424,9 @@
       "bosun-protocol": {
         "path": "../protocol"
       },
+      "bosun-state": {
+        "path": "../state"
+      },
       "codec": {
         "git": "https://github.com/garyb/purescript-codec.git",
         "ref": "v6.1.0",
@@ -1533,6 +1537,7 @@
         "bosun-adapters",
         "bosun-core",
         "bosun-protocol",
+        "bosun-state",
         "codec",
         "codec-argonaut",
         "console",
@@ -1561,6 +1566,7 @@
         "argonaut-core",
         "arrays",
         "bosun-protocol",
+        "bosun-state",
         "codec",
         "codec-argonaut",
         "either",
@@ -1578,13 +1584,22 @@
       "type": "local",
       "path": "../protocol",
       "dependencies": [
-        "argonaut-core",
         "codec-argonaut",
+        "maybe",
+        "prelude",
+        "profunctor"
+      ]
+    },
+    "bosun-state": {
+      "type": "local",
+      "path": "../state",
+      "dependencies": [
+        "argonaut-core",
+        "either",
         "foreign-object",
         "hawser",
         "maybe",
         "prelude",
-        "profunctor",
         "strings",
         "tuples"
       ]
