@@ -26,7 +26,7 @@ workspace:
     bosun-protocol:
       path: ../protocol
     bosun-state:
-      path: ../state
+      path: ../../purescript-bosun-state
     bosun-adapters:
       path: ../adapters
     bosun-cli:

@@ -1425,7 +1425,7 @@
         "path": "../protocol"
       },
       "bosun-state": {
-        "path": "../state"
+        "path": "../../purescript-bosun-state"
       },
       "codec": {
         "git": "https://github.com/garyb/purescript-codec.git",
@@ -1592,7 +1592,7 @@
     },
     "bosun-state": {
       "type": "local",
-      "path": "../state",
+      "path": "../../purescript-bosun-state",
       "dependencies": [
         "argonaut-core",
         "either",

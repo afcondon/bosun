@@ -24,7 +24,7 @@ yamerl.
 
 | Path | What |
 |---|---|
-| `spago.yaml` | a purerl workspace over `../core`, `../protocol`, `../state`, `../adapters`, `../cli` and Glassbox, by path |
+| `spago.yaml` | a purerl workspace over `../core`, `../protocol`, `../../purescript-bosun-state`, `../adapters`, `../cli` and Glassbox, by path |
 | `purescript-backends/purerl-ports` (outside this repository, by path) | `st`, `foreign-object`, `argonaut-core`: upstream's PureScript, foreign modules rewritten in Erlang. `parsing`: upstream v10, less three modules purerl cannot build. Moved out of `vendor/` here on 2026-11-11 so they can be offered upstream (Marginalia 319) |
 | `../cli/src/Bosun/CLI/*.erl` | the Erlang twins of the effectful edges (368 lines), beside the `.js` twins |
 | `deps/yamerl` | the YAML reader: fetched by `build.sh` at a pinned commit, not committed |
