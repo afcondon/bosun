@@ -29,8 +29,7 @@ workspace:
     bosun-cli:
       path: ../cli
     glassbox: "0.1.0"
-    hawser:
-      path: ../../../purescript-hylograph-libs/purescript-hawser
+    hawser: "0.1.1"
     st:
       path: ../../../purescript-backends/purerl-ports/st
     foreign-object:
