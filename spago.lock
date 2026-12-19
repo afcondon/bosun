@@ -32,7 +32,7 @@
             "argonaut-core",
             "arrays",
             "bosun-core",
-            "bosun-protocol",
+            "bosun-state",
             "codec-argonaut",
             "effect",
             "either",
@@ -96,6 +96,7 @@
             "bosun-adapters",
             "bosun-core",
             "bosun-protocol",
+            "bosun-state",
             "codec",
             "codec-argonaut",
             "console",
@@ -131,6 +132,7 @@
             "bosun-cli",
             "bosun-core",
             "bosun-protocol",
+            "bosun-state",
             "codec-argonaut",
             "console",
             "effect",
@@ -156,6 +158,7 @@
             "argonaut-core",
             "arrays",
             "bosun-protocol",
+            "bosun-state",
             "codec",
             "codec-argonaut",
             "either",
@@ -177,19 +180,40 @@
         "path": "protocol",
         "core": {
           "dependencies": [
-            "argonaut-core",
             "codec-argonaut",
+            "maybe",
+            "prelude",
+            "profunctor"
+          ]
+        },
+        "test": {
+          "dependencies": []
+        }
+      },
+      "bosun-state": {
+        "path": "state",
+        "core": {
+          "dependencies": [
+            "argonaut-core",
+            "either",
             "foreign-object",
             "hawser",
             "maybe",
             "prelude",
-            "profunctor",
             "strings",
             "tuples"
           ]
         },
         "test": {
-          "dependencies": []
+          "dependencies": [
+            "arrays",
+            "console",
+            "effect",
+            "exceptions",
+            "foldable-traversable",
+            "node-buffer",
+            "node-fs"
+          ]
         }
       },
       "bosun-test": {
@@ -207,7 +231,7 @@
             "argonaut-core",
             "arrays",
             "bosun-cli",
-            "bosun-protocol",
+            "bosun-state",
             "codec-argonaut",
             "effect",
             "either",
