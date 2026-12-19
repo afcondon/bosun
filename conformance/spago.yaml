@@ -22,6 +22,7 @@ package:
     - bosun-core
     - bosun-adapters
     - bosun-protocol
+    - bosun-state
     - codec-argonaut
     - bosun-cli
     - glassbox

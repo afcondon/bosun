@@ -25,6 +25,7 @@ package:
     - bosun-core
     - bosun-adapters
     - bosun-protocol
+    - bosun-state
     - codec
     - codec-argonaut
     - functions

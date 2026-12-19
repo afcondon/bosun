@@ -35,7 +35,7 @@ package:
     - routing
     - routing-duplex
     - bosun-core
-    - bosun-protocol
+    - bosun-state
   bundle:
     module: Chair.Main
     outfile: app.js

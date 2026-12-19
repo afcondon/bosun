@@ -41,7 +41,7 @@ import Test.Spec.Assertions (fail, shouldEqual)
 sid :: String -> ServiceId
 sid = mkServiceId
 
--- | Every document under `protocol/vectors/state/` that `supervise` wrote or
+-- | Every document under `state/vectors/state/` that `supervise` wrote or
 -- | could write. (The `refused-*` ones are the conformance run's. So is
 -- | `from-a-newer-supervisor`: one of its invented fields is a row's `health`,
 -- | which the supervise description drops and the group reader, knowing it
@@ -63,7 +63,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
   describe "a supervise document is a group document" do
     for_ superviseVectors \name ->
       it (name <> " reads both ways and says the same") do
-        json <- liftEffect (readJsonFile ("protocol/vectors/state/" <> name <> ".json"))
+        json <- liftEffect (readJsonFile ("state/vectors/state/" <> name <> ".json"))
         case readJson stateDoc json, readGroup json of
           Right doc, Right read ->
             stringify (writeJson group read) `shouldEqual` stringify (writeJson group (groupOf doc))
@@ -71,7 +71,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
           _, Left why -> fail ("the group reader refused it: " <> why)
 
     it "the router's document is not a group document, and the refusal says why" do
-      json <- liftEffect (readJsonFile "protocol/vectors/serve-state/live-mbp-serve-node.json")
+      json <- liftEffect (readJsonFile "state/vectors/serve-state/live-mbp-serve-node.json")
       readGroup json `shouldEqual` Left "desired: missing"
 
   describe "the status word of a service that has given up" do
@@ -144,7 +144,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
 
   describe "the router's document" do
     it "what the running router answered (2026-11-17) reads" do
-      json <- liftEffect (readJsonFile "protocol/vectors/serve-state/live-mbp-serve-node.json")
+      json <- liftEffect (readJsonFile "state/vectors/serve-state/live-mbp-serve-node.json")
       case readServeState json of
         Left why -> fail why
         Right read -> do
@@ -155,7 +155,7 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
           read.stale `shouldEqual` Just false
 
     it "every part is read, and a field from a newer router is ignored" do
-      json <- liftEffect (readJsonFile "protocol/vectors/serve-state/every-part.json")
+      json <- liftEffect (readJsonFile "state/vectors/serve-state/every-part.json")
       case readServeState json of
         Left why -> fail why
         Right read -> do
@@ -166,13 +166,13 @@ spec = describe "Bosun.Protocol.State and ServeState (the reading side)" do
           map _.publicPort read.rejected `shouldEqual` [ Nothing ]
 
     it "a port written as text is refused, naming the field" do
-      json <- liftEffect (readJsonFile "protocol/vectors/serve-state/refused-port-is-text.json")
+      json <- liftEffect (readJsonFile "state/vectors/serve-state/refused-port-is-text.json")
       case readServeState json of
         Left why -> String.contains (Pattern "routes") why `shouldEqual` true
         Right _ -> fail "read a route whose port was text"
 
     it "a document missing a required table is refused" do
-      json <- liftEffect (readJsonFile "protocol/vectors/serve-state/refused-no-rejected.json")
+      json <- liftEffect (readJsonFile "state/vectors/serve-state/refused-no-rejected.json")
       isLeft (readServeState json) `shouldEqual` true
   where
   either' :: forall e a. String -> Either e a -> Either String a

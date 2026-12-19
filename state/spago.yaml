@@ -1,0 +1,20 @@
+# The Bosun /state wire contract: the two documents a Bosun process answers
+# on `GET /state` (a group supervisor's, and the router's), each described
+# once, with Hawser. Readers, printers and the generated STATE.md tables all
+# come from the one description.
+#
+# Self-sufficient on purpose: this directory is meant to be lifted out whole
+# into a repository of its own and published. It takes nothing from the rest
+# of Bosun, and its test reads every document under `vectors/` by itself.
+package:
+  name: bosun-state
+  description: "The Bosun /state wire contract: group and router documents, described once."
+  dependencies:
+    - argonaut-core
+    - either
+    - foreign-object
+    - hawser
+    - maybe
+    - prelude
+    - strings
+    - tuples

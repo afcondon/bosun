@@ -1,4 +1,4 @@
--- | The `/analyze` + `/state` WIRE CONTRACT for Bosun's Chair (and now Brunel).
+-- | The `/analyze` WIRE CONTRACT for Bosun's Chair (and now Brunel).
 -- |
 -- | Flat, display-oriented **view types** projected from the IR at each rung of
 -- | the loose→tight MISU ladder, plus bidirectional `codec-argonaut` codecs. The

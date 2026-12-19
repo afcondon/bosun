@@ -1,4 +1,5 @@
-# bosun-protocol — the /analyze + /state WIRE CONTRACT, alone.
+# bosun-protocol — the /analyze WIRE CONTRACT, alone. (The /state contract is
+# its own package, in ../state.)
 #
 # The flat, display-oriented view types the Chair renders + their bidirectional
 # codec-argonaut codecs (one value, shared by both ends so the contract cannot
@@ -9,15 +10,9 @@
 # consumers, zero duplication. No engine, no Effect; minimal deps on purpose.
 package:
   name: bosun-protocol
-  description: "The Bosun /analyze + /state wire contract: flat view types + shared codecs. No engine."
+  description: "The Bosun /analyze wire contract: flat view types + shared codecs. No engine."
   dependencies:
     - prelude
     - maybe
     - codec-argonaut
     - profunctor
-    # Bosun.Protocol.State: /state described once (Hawser, a sibling repo).
-    - hawser
-    - argonaut-core
-    - foreign-object
-    - strings
-    - tuples

@@ -4,7 +4,7 @@
 -- | 2026-11-16 the daemon built it by joining strings and each reader
 -- | declared its own idea of the shape. This module is the one description:
 -- | the daemon prints through it (`printState`), a PureScript reader reads
--- | through it (`readState`), and `protocol/STATE.md` is generated from it
+-- | through it (`readState`), and `state/STATE.md` is generated from it
 -- | (`document`).
 -- |
 -- | Two properties of this wire decide how it is described.
@@ -305,7 +305,7 @@ spaced = Json.caseJson
         <> " }"
   )
 
--- | The tables of `protocol/STATE.md`, one for each record.
+-- | The tables of `state/STATE.md`, one for each record.
 document :: String
 document = String.joinWith "\n\n"
   [ section stateMessage

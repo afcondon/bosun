@@ -20,3 +20,4 @@ package:
     - codec-argonaut
     - validation
     - bosun-protocol
+    - bosun-state

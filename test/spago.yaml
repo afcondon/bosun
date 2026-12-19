@@ -24,7 +24,7 @@ package:
       - strings
       - validation
       - bosun-cli
-      - bosun-protocol
+      - bosun-state
       - hawser
       - glassbox
       - foldable-traversable

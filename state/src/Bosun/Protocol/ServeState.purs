@@ -10,7 +10,7 @@
 -- | through this description (`printServeState`). The router in JavaScript
 -- | (`cli/src/Bosun/CLI/Serve.js`) still builds its own, so there it is only
 -- | READ through it: by the Chair, and by a test that reads a document the
--- | running router answered (`protocol/vectors/serve-state/`). A field the
+-- | running router answered (`state/vectors/serve-state/`). A field the
 -- | BEAM router has nothing to say for is left out, where the JavaScript one
 -- | writes `null`; a reader takes the two alike.
 -- |
@@ -217,7 +217,7 @@ readServeState json = do
 printServeState :: ServeState -> String
 printServeState state = Json.stringify (writeJson serveState state)
 
--- | The tables of `protocol/STATE.md`'s router section.
+-- | The tables of `state/STATE.md`'s router section.
 document :: String
 document = String.joinWith "\n\n"
   [ section stateMessage
