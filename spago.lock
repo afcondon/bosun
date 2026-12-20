@@ -876,9 +876,7 @@
       }
     },
     "extra_packages": {
-      "bosun-state": {
-        "path": "../purescript-bosun-state"
-      },
+      "bosun-state": "0.1.0",
       "glassbox": "0.1.0",
       "hawser": "0.1.1",
       "hylograph-graph": "0.3.2",
@@ -1056,8 +1054,9 @@
       ]
     },
     "bosun-state": {
-      "type": "local",
-      "path": "../purescript-bosun-state",
+      "type": "registry",
+      "version": "0.1.0",
+      "integrity": "sha256-SYqizpE4ZN39/v1js3e4wedyTc9mQKMylNAyQ3SOqEA=",
       "dependencies": [
         "argonaut-core",
         "either",
