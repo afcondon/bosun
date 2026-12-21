@@ -13,18 +13,8 @@
 # status and docs/BUILD-PLAN.md for the phased rationale.
 workspace:
   packageSet:
-    registry: 77.13.1
+    registry: 87.4.0
   extraPackages:
-    # Local path dependency. Glassbox is a sibling repo, not yet published, and
-    # Bosun is its first real host — the machine in `machines/` describes this
-    # daemon's own group lifecycle. Note the coupling: a path dependency picks
-    # up whatever branch that repo has checked out.
-    glassbox: "0.1.0"
     # Wire descriptions: `/state` is one, in its own repository beside this
     # one (afcondon/purescript-bosun-state), taken by path until published.
     bosun-state: "0.1.0"
-    hawser: "0.1.1"
-    hylograph-graph: "0.3.2"
-    hylograph-layout: "0.7.1"
-    hylograph-selection: "0.8.0"
-    hylograph-transitions: "0.1.1"
