@@ -192,32 +192,34 @@ services:
       expose:
         - host: 3032
 
-  # ── Brunel and the portfolio tool's page (added 2026-12-08) ─────────────
-  # Brunel's Portfolio tab mounts the portfolio tool's components and reads
-  # them through its own server from `portfolio serve`
+  # ── Brunel and Hobgoblin's page (added 2026-12-08) ─────────────────────
+  # Brunel's Portfolio tab mounts Hobgoblin's components and reads them
+  # through its own server from `hobgoblin serve`
   # (docs/kb/architecture/infrastructure-tools-contract.md, exhibit 2). Both
   # run what is checked out and built in their repositories: Bosun builds
   # nothing. Ports are literal in the commands (rule 1); both are plain node
   # HTTP servers holding nothing but a socket (rule 5).
+  # Hobgoblin was "portfolio", run from ~/work/afc-work/purescript-portfolio,
+  # until 2026-12-23.
 
-  portfolio:
+  hobgoblin:
     x-bosun:
       host: macmini
-      # Reads snapshots from ~/.cache/purescript-portfolio and the portfolio
-      # file under ~/work; observes nothing itself (a snapshot is only as
-      # new as the last `portfolio observe`). Binds 127.0.0.1 and allows no
-      # other origin: nothing off the machine reaches it but through Brunel.
+      # Reads snapshots from ~/.cache/hobgoblin and the portfolio file under
+      # ~/work; observes nothing itself (a snapshot is only as new as the
+      # last `hobgoblin observe`). Binds 127.0.0.1 and allows no other
+      # origin: nothing off the machine reaches it but through Brunel.
       probe: tcp
       process:
-        cwd: /Users/andrew/work/afc-work/purescript-portfolio
-        command: node bin/portfolio.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio
+        cwd: /Users/andrew/work/afc-work/hobgoblin
+        command: node bin/hobgoblin.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio
       expose:
         - host: 3038
 
   brunel:
     x-bosun:
       host: macmini
-      # No depends_on: without `portfolio` only its Portfolio tab is empty,
+      # No depends_on: without `hobgoblin` only its Portfolio tab is empty,
       # and it says so in words. Its server rewrites public/data/*.json in
       # the checkout as it ingests, so that checkout shows those as modified.
       probe: tcp
@@ -226,3 +228,36 @@ services:
         command: PORT=3082 PORTFOLIO_URL=http://127.0.0.1:3038 node server/run.js
       expose:
         - host: 3082
+
+  # ── Mambo's walk calendar (added 2026-12-13; temporary) ─────────────────
+  # Friends sign up for days to look after Mambo, 2026-12-14 → 2027-01-07. Zero-dependency node;
+  # binds 127.0.0.1 only. Public as https://mambo.andrewcondon.com through
+  # the cloudflare-tunnel below (it serves at / on that hostname, and behind
+  # its secretPath anywhere else). After 7 January: remove this entry and its
+  # ingress rule in ~/.cloudflared/config.yml, and delete the mambo DNS record.
+  mambo-walks:
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/mambo-walks
+        command: PORT=3040 node server.mjs
+      expose:
+        - host: 3040
+
+  # ── The Mini's Cloudflare tunnel (added 2026-12-13) ─────────────────────
+  # One outbound tunnel ("macmini") publishes chosen 127.0.0.1 services on
+  # andrewcondon.com subdomains; which ones is ~/.cloudflared/config.yml
+  # (ingress rules, default 404). Opens no listening port to the internet;
+  # its only local port is the metrics/readiness server pinned on :3041.
+  # Absolute binary path: launchd's PATH has no Homebrew.
+  # How-to: docs/kb/howto/public-subdomain-via-cloudflare-tunnel.md
+  cloudflare-tunnel:
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/.cloudflared
+        command: /opt/homebrew/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:3041 --config /Users/andrew/.cloudflared/config.yml run macmini
+      expose:
+        - host: 3041
