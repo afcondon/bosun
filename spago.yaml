@@ -13,8 +13,5 @@
 # status and docs/BUILD-PLAN.md for the phased rationale.
 workspace:
   packageSet:
-    registry: 87.4.0
-  extraPackages:
-    # Wire descriptions: `/state` is one, in its own repository beside this
-    # one (afcondon/purescript-bosun-state), taken by path until published.
-    bosun-state: "0.1.0"
+    registry: 88.0.0
+  extraPackages: {}
