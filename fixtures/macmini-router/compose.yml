@@ -262,6 +262,22 @@ services:
       expose:
         - host: 3040
 
+  # ── Rechru Photo Archive (added 2026-12-28; Marginalia 355) ─────────────
+  # Andrew's mother and a few others say who is in the family's old
+  # photographs. Zero-dependency node; binds 127.0.0.1 only. Public as
+  # https://rechru.andrewcondon.com through the cloudflare-tunnel below;
+  # nobody logs in, a person is a link (/k/<token>). Its data (originals,
+  # audio, the log) is rechru/data, which git does not hold.
+  rechru:
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/rechru
+        command: PORT=3047 RECHRU_URL=https://rechru.andrewcondon.com node server.mjs
+      expose:
+        - host: 3047
+
   # ── The Mini's Cloudflare tunnel (added 2026-12-13) ─────────────────────
   # One outbound tunnel ("macmini") publishes chosen 127.0.0.1 services on
   # andrewcondon.com subdomains; which ones is ~/.cloudflared/config.yml
