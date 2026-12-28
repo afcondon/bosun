@@ -216,6 +216,23 @@ services:
       expose:
         - host: 3038
 
+  # The door the page presses through (added 2026-12-28): `hobgoblin-run
+  # --serve` runs lines of this machine's plan when the page asks. Binds
+  # 127.0.0.1. `--page` is the origin a browser on the MBP sees the page at,
+  # through its ssh tunnel (127.0.0.1:3138 there → :3038 here); the page is
+  # told the door's address by `--executor` above. No --allow-publish,
+  # --allow-open or --allow-set-move: none of those is run from here.
+  # No depends_on either way: the page reads without the door.
+  hobgoblin-door:
+    x-bosun:
+      host: macmini
+      probe: tcp
+      process:
+        cwd: /Users/andrew/work/afc-work/hobgoblin
+        command: node bin/hobgoblin-run.mjs --serve --port 3142 --page http://127.0.0.1:3138 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio --keep /Users/andrew/.local/state/hobgoblin/history
+      expose:
+        - host: 3142
+
   brunel:
     x-bosun:
       host: macmini
