@@ -229,7 +229,7 @@ services:
       probe: tcp
       process:
         cwd: /Users/andrew/work/afc-work/hobgoblin
-        command: node bin/hobgoblin-run.mjs --serve --port 3142 --page http://127.0.0.1:3138 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio --keep /Users/andrew/.local/state/hobgoblin/history
+        command: node bin/hobgoblin-run.mjs --serve --allow-set-move --allow-publish --port 3142 --page http://127.0.0.1:3138 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio --keep /Users/andrew/.local/state/hobgoblin/history
       expose:
         - host: 3142
 
