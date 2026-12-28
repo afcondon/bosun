@@ -212,7 +212,7 @@ services:
       probe: tcp
       process:
         cwd: /Users/andrew/work/afc-work/hobgoblin
-        command: node bin/hobgoblin.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio
+        command: node bin/hobgoblin.mjs serve --port 3038 --portfolio /Users/andrew/work/afc-work/docs/afc-work.portfolio --executor http://127.0.0.1:3142/run
       expose:
         - host: 3038
 
