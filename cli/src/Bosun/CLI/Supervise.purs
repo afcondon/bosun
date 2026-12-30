@@ -30,6 +30,7 @@ import Bosun.Atoms (ServiceId, unPort, unServiceId)
 import Bosun.CLI.Exec (execLine)
 import Bosun.CLI.Groups (dropGroup, hostGroup, hostsGroups)
 import Bosun.CLI.IO (readJsonFile, readYamlFile)
+import Bosun.CLI.Log (log)
 import Bosun.CLI.Observe (observeHolding, observeHoldings, observeSupSnapshot)
 import Bosun.Holding (Holding(..), describeHolder, holderRow, readReap, reapScript, reapSettled, reapTag, settleTeardown, strangers)
 import Bosun.CLI.Resident (Resident, accepted, nowMs, refused, runResidentFor)
@@ -45,7 +46,7 @@ import Bosun.Protocol.State (StateDoc, printState)
 import Bosun.Executor (Executor(..))
 import Bosun.Plan (Change(..), Plan, Status(..), plan, planSteps)
 import Bosun.Reconcile (buildAliases, reconcile)
-import Bosun.Report (renderAddressMiss, renderCommand, renderHostedDrop, renderReport, renderTeardown, renderTeardownSummary)
+import Bosun.Report (appliedLine, renderAddressMiss, renderCommand, renderHostedDrop, renderReport, renderTeardown, renderTeardownSummary)
 import Bosun.ResidentAccess (Audience(..))
 import Bosun.Serve (controlPort)
 import Bosun.Service (Deployment, ValidatedDeployment, deploymentServices, unServiceRef, unValidatedDeployment)
@@ -64,7 +65,6 @@ import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..), fst)
 import Data.Validation.Semigroup (toEither)
 import Effect (Effect)
-import Effect.Console (log)
 import Effect.Ref as Ref
 import Effect.Uncurried (mkEffectFn2)
 
@@ -250,7 +250,7 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
       command -> do
         let line = renderCommand command
         res <- execLine line
-        log ("  " <> (if res.ok then "✓" else "✗") <> " " <> line)
+        log (appliedLine "apply" sc.service res.ok line)
 
     -- Launch a service that declares its group by running the group in this
     -- VM (Bosun.CLI.Groups). `reap` first: a generation that an earlier build
@@ -306,7 +306,7 @@ superviseResident group targets mPort startHeld reloadSource machine dep0 vd0 = 
           log ("  " <> (if teardownSettled v then "✓" else "✗") <> " " <> renderTeardown sc.service v)
           pure (Just (Tuple sc.service v))
         else do
-          log ("  " <> (if res.ok then "✓" else "✗") <> " " <> line)
+          log (appliedLine "stop" sc.service res.ok line)
           pure Nothing
 
     enactStop label script =

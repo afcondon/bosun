@@ -19,6 +19,7 @@ module Bosun.Report
   , renderStatus
   , renderScript
   , renderCommand
+  , appliedLine
   , renderServePlan
   , renderReject
   , renderDrift
@@ -241,6 +242,16 @@ renderCommand = case _ of
   -- in its own words (`Bosun.CLI.Supervise`).
   HostGroup h -> renderCommand h.otherwise
   DropGroup d -> renderCommand d.otherwise
+
+-- | What a resident logs after running one command of a script: the mark, what
+-- | was done, and the service it was done to. The command itself is printed
+-- | only when it failed, which is when it is wanted. Printed on every line it
+-- | was 92% of a 421 MB log (the Mini, 2026-12-30): about 440 bytes a time,
+-- | and nothing a reader could not get from the plan.
+appliedLine :: String -> ServiceId -> Boolean -> String -> String
+appliedLine verb sid ok line =
+  if ok then "  ✓ " <> verb <> " " <> unServiceId sid
+  else "  ✗ " <> verb <> " " <> unServiceId sid <> ": " <> line
 
 -- ── the `bosun serve` admission report ────────────────────────────────────────
 

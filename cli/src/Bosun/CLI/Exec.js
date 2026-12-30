@@ -1,5 +1,6 @@
 import { execSync, spawn } from "node:child_process";
 import { openSync } from "node:fs";
+import { stamp } from "../Bosun.CLI.Log/foreign.js";
 
 // EffectFn1 line -> { ok, code, message }.
 //
@@ -28,7 +29,7 @@ export const execLineImpl = (line) => {
       // An async spawn failure emits `error`; unhandled, it takes the whole
       // resident daemon down — a supervisor killed by the thing it supervises
       // failing to start.
-      child.on("error", (e) => console.error(`  ✗ launch failed: ${line} — ${e && e.message ? e.message : e}`));
+      child.on("error", (e) => console.error(`${stamp()}   ✗ launch failed: ${line} — ${e && e.message ? e.message : e}`));
       child.unref();
       return { ok: true, code: 0, message: `launched (backgrounded; output → ${LAUNCH_LOG})` };
     } catch (e) {

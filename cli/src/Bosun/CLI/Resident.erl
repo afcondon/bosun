@@ -34,9 +34,9 @@ residentImpl() ->
                                    {reuseaddr, true}, {ip, Address}]) of
             {ok, Listen} ->
                 spawn_link(fun() -> accept(Listen, Owner, Admits) end),
-                io:format("  resident: /state + /control on ~s:~b, tick ~bms.~n", [Host, Port, IntervalMs]);
+                io:format("~s   resident: /state + /control on ~s:~b, tick ~bms.~n", [bosun_cLI_log@foreign:now(), Host, Port, IntervalMs]);
             {error, Reason} ->
-                io:format("  ✗ resident /state :~b (~p)~n", [Port, Reason])
+                io:format("~s   ✗ resident /state :~b (~p)~n", [bosun_cLI_log@foreign:now(), Port, Reason])
         end,
         persistent_term:put(bosun_resident, true),
         unit
@@ -49,7 +49,7 @@ owner(Cfg) ->
         tick ->
             flush_ticks(),
             try (maps:get(tick, Cfg))()
-            catch Class:Reason -> io:format("  ✗ tick: ~p:~0p~n", [Class, Reason])
+            catch Class:Reason -> io:format("~s   ✗ tick: ~p:~0p~n", [bosun_cLI_log@foreign:now(), Class, Reason])
             end;
         {ask, From, Ref, Work} ->
             Reply = try {ok, Work(Cfg)} catch Class:Reason -> {error, {Class, Reason}} end,

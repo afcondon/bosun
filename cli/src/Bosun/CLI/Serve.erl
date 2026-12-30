@@ -1655,7 +1655,8 @@ wait_ports_free_until(Ports, Deadline) ->
 %% Small things
 %% =============================================================================
 
-say(Format, Args) -> io:format(Format ++ "~n", Args).
+%% Every line the router prints carries the local time (Bosun.CLI.Log).
+say(Format, Args) -> io:format("~s " ++ Format ++ "~n", [bosun_cLI_log@foreign:now() | Args]).
 
 describe(error, {badmatch, Value}) -> iolist_to_binary(io_lib:format("unexpected ~0p", [Value]));
 describe(_, Reason) when is_binary(Reason) -> Reason;

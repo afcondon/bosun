@@ -15,6 +15,11 @@ import http from "node:http";
 import net from "node:net";
 import { spawn, execSync } from "node:child_process";
 import fs from "node:fs";
+import { stamp } from "../Bosun.CLI.Log/foreign.js";
+
+// Every line the router prints carries the local time (Bosun.CLI.Log).
+const say = (text) => console.log(`${stamp()} ${text}`);
+const sayError = (text) => console.error(`${stamp()} ${text}`);
 
 const INTERNAL_HOST = "127.0.0.1";
 const WAIT_TIMEOUT_MS = 30000; // how long to wait for a spawned backend to listen
@@ -115,14 +120,14 @@ export const serveImpl = (config) => {
         // — unreachable, and the router saying it was fine (:3028, 2026-08-17).
         // `recheckAdopted` re-probes the claim and reclaims the port.
         if (!state.external) {
-          console.log(`  ≈ :${route.publicPort} already served externally (adopted) — ${route.serviceId}`);
+          say(`  ≈ :${route.publicPort} already served externally (adopted) — ${route.serviceId}`);
         }
         state.external = true;
         state.externalCheckedAt = new Date().toISOString();
         state.bindError = null;
       } else {
         state.bindError = err.code || err.message;
-        console.error(`  ✗ cannot bind :${route.publicPort} (${state.bindError}) — ${route.serviceId} unserved`);
+        sayError(`  ✗ cannot bind :${route.publicPort} (${state.bindError}) — ${route.serviceId} unserved`);
       }
       state.bound = false;
     });
@@ -133,7 +138,7 @@ export const serveImpl = (config) => {
       state.bound = true;
       state.bindError = null;
       state.external = false;
-      console.log(`  bound :${route.publicPort} → ${route.serviceId} (idle ${Math.round(route.idleTimeoutMs / 1000)}s)`);
+      say(`  bound :${route.publicPort} → ${route.serviceId} (idle ${Math.round(route.idleTimeoutMs / 1000)}s)`);
     });
     server.on("close", () => { state.bound = false; });
     listeners.set(route.publicPort, { server, state });
@@ -179,7 +184,7 @@ export const serveImpl = (config) => {
       probePort(s.broker.publicPort).then((alive) => {
         s.asideCheckedAt = new Date().toISOString();
         if (alive) return;
-        console.log(`  ↺ :${s.broker.publicPort} holder is gone — reclaiming the 307 door for ${s.broker.serviceId}`);
+        say(`  ↺ :${s.broker.publicPort} holder is gone — reclaiming the 307 door for ${s.broker.serviceId}`);
         s.aside = false;
         const l = listeners.get(s.broker.publicPort);
         // Only OUR listener for this broker, and only if it is not already
@@ -195,7 +200,7 @@ export const serveImpl = (config) => {
     const backendChecks = backends.map((s) =>
       probePort(s.route.internalPort).then((alive) => {
         if (alive) return;
-        console.log(`  ↺ :${s.route.internalPort} adopted backend is gone — ${s.route.serviceId} respawns on the next request`);
+        say(`  ↺ :${s.route.internalPort} adopted backend is gone — ${s.route.serviceId} respawns on the next request`);
         s.adoptedBackend = false;
         s.ready = null;
         clearIdle(s);
@@ -205,7 +210,7 @@ export const serveImpl = (config) => {
       probePort(s.route.publicPort).then((alive) => {
         s.externalCheckedAt = new Date().toISOString();
         if (alive) return;
-        console.log(`  ↺ :${s.route.publicPort} external holder is gone — reclaiming ${s.route.serviceId}`);
+        say(`  ↺ :${s.route.publicPort} external holder is gone — reclaiming ${s.route.serviceId}`);
         s.external = false;
         const l = listeners.get(s.route.publicPort);
         // If something grabbed the port between the probe and this listen, the
@@ -264,14 +269,14 @@ export const serveImpl = (config) => {
         // for is re-listened by the sweep, and a line per five seconds would
         // bury everything else in the log.
         if (!state.aside) {
-          console.log(`  ≈ :${b.publicPort} already held — ${b.serviceId} is brokered, so serve steps aside`);
+          say(`  ≈ :${b.publicPort} already held — ${b.serviceId} is brokered, so serve steps aside`);
         }
         // The bind that just failed IS evidence about the port, and the only
         // evidence there is until the first sweep probes it.
         state.aside = true;
         state.asideCheckedAt = new Date().toISOString();
       } else {
-        console.error(`  ✗ cannot bind :${b.publicPort} (${state.bindError}) — ${b.serviceId} 307 unavailable`);
+        sayError(`  ✗ cannot bind :${b.publicPort} (${state.bindError}) — ${b.serviceId} 307 unavailable`);
       }
     });
     // `on`, not `listen`'s one-shot callback, for the reason `bindRoute` gives:
@@ -281,7 +286,7 @@ export const serveImpl = (config) => {
       state.bound = true;
       state.bindError = null;
       state.aside = false;
-      console.log(`  bound :${b.publicPort} → 307 → ${locatorLabel(b)} (${b.serviceId}, brokered — no relay)`);
+      say(`  bound :${b.publicPort} → 307 → ${locatorLabel(b)} (${b.serviceId}, brokered — no relay)`);
     });
     server.on("close", () => { state.bound = false; });
     listeners.set(b.publicPort, { server, brokerState: state });
@@ -294,9 +299,9 @@ export const serveImpl = (config) => {
       res.end(`bosun serve: ${rd.serviceId} runs on ${rd.host}. Use ${rd.target}${req.url || ""}\n`);
     });
     server.on("error", (err) =>
-      console.error(`  ✗ cannot bind redirect :${rd.publicPort} (${err.code || err.message})`));
+      sayError(`  ✗ cannot bind redirect :${rd.publicPort} (${err.code || err.message})`));
     server.listen(rd.publicPort, INTERNAL_HOST, () =>
-      console.log(`  bound :${rd.publicPort} → 421 → ${rd.target} (${rd.serviceId} on ${rd.host})`));
+      say(`  bound :${rd.publicPort} → 421 → ${rd.target} (${rd.serviceId} on ${rd.host})`));
     redirects.set(rd.publicPort, { serviceId: rd.serviceId, host: rd.host, target: rd.target });
     // `serviceId` on the listener entry so the control surface can NAME what
     // holds this port when it refuses to act on it. A refusal that cannot say
@@ -328,7 +333,7 @@ export const serveImpl = (config) => {
     // listener for, and — the moment the holder exits — trying to re-listen on
     // a server that has just been closed and unregistered.
     if (l.brokerState) { l.brokerState.bound = false; l.brokerState.aside = false; }
-    console.log(`  ⊘ unbound :${port}`);
+    say(`  ⊘ unbound :${port}`);
     const closed = new Promise((resolve) => {
       let done = false;
       const fin = () => { if (!done) { done = true; resolve(); } };
@@ -388,8 +393,8 @@ export const serveImpl = (config) => {
       try { entries = config.drift(); }
       catch (e) { err = `drift check failed: ${msg(e)}`; }
     }
-    if (err !== null && err !== registryError) console.error(`  ✗ ${err}`);
-    if (err === null && registryError !== null) console.log("  ✓ registry readable again");
+    if (err !== null && err !== registryError) sayError(`  ✗ ${err}`);
+    if (err === null && registryError !== null) say("  ✓ registry readable again");
     registryError = err;
     driftCache = { stamp: err === null ? info.stamp : null, at: now, entries };
     return entries;
@@ -495,7 +500,7 @@ export const serveImpl = (config) => {
       // no-op against precisely the failure an operator reaches for it to fix
       // (:3028, 2026-08-17). Re-probe adoption as part of the act.
       return recheckAdopted().then(() => {
-        console.log(
+        say(
           `  ↻ reload applied: -${diff.unbind.length} unbound, ` +
           `+${diff.bindRoutes.length} proxy, +${diff.bindRedirects.length} redirect, ` +
           `${diff.brokers.length} brokered, ${diff.rejected.length} refused`);
@@ -524,7 +529,7 @@ export const serveImpl = (config) => {
     tearingDown = true;
     for (const s of states) {
       if (!s.child) continue;
-      console.log(`  ⏹ ${s.route.serviceId} — router exiting, SIGTERM`);
+      say(`  ⏹ ${s.route.serviceId} — router exiting, SIGTERM`);
       signalGroup(s.child, "SIGTERM");
     }
   };
@@ -535,15 +540,15 @@ export const serveImpl = (config) => {
 
   // SIGHUP — same reload as POST /control/reload.
   process.on("SIGHUP", () => {
-    try { applyReload().catch((e) => console.error(`  ✗ reload failed: ${msg(e)}`)); }
-    catch (e) { console.error(`  ✗ reload failed: ${msg(e)}`); }
+    try { applyReload().catch((e) => sayError(`  ✗ reload failed: ${msg(e)}`)); }
+    catch (e) { sayError(`  ✗ reload failed: ${msg(e)}`); }
   });
 
   // Sweep survivors of a previous router BEFORE binding: an orphan holding an
   // internal port would otherwise be raced by the first lazy-spawn onto it, and
   // the loser of that race does not reliably exit.
   reapOrphanBackends(config.routes).catch((e) => {
-    console.error(`  ✗ orphan sweep failed: ${msg(e)} — binding anyway`);
+    sayError(`  ✗ orphan sweep failed: ${msg(e)} — binding anyway`);
   }).then(() => {
     for (const route of config.routes) bindRoute(route);
     for (const b of config.brokers) bindBroker(b);
@@ -552,9 +557,9 @@ export const serveImpl = (config) => {
     if (config.statusPort) {
       const status = http.createServer((req, res) =>
         controlRouter(req, res, { states, listeners, brokers, stateBody, applyReload, whereJson: config.whereJson }));
-      status.on("error", (err) => console.error(`  ✗ /state :${config.statusPort} (${err.code || err.message})`));
+      status.on("error", (err) => sayError(`  ✗ /state :${config.statusPort} (${err.code || err.message})`));
       status.listen(config.statusPort, INTERNAL_HOST, () =>
-        console.log(`  /state + /control on :${config.statusPort}`));
+        say(`  /state + /control on :${config.statusPort}`));
     }
 
     // The standing guarantee. /state re-probes adoption too, but a router that
@@ -1001,15 +1006,15 @@ function spawnBroker(state) {
   const b = state.broker;
   const logFile = `/tmp/bosun-serve-${sanitize(b.serviceId)}.log`;
   const out = fs.openSync(logFile, "a");
-  console.log(`  ⟳ ensure ${b.serviceId}: ${b.launchCommand}  (cwd ${b.cwd}, log ${logFile})`);
+  say(`  ⟳ ensure ${b.serviceId}: ${b.launchCommand}  (cwd ${b.cwd}, log ${logFile})`);
   const child = spawn("bash", ["-c", b.launchCommand], { cwd: b.cwd, stdio: ["ignore", out, out], detached: true });
   state.child = child;
   child.on("exit", (code, signal) => {
-    console.log(`  ⏹ ${b.serviceId} exited (code ${code}, signal ${signal})`);
+    say(`  ⏹ ${b.serviceId} exited (code ${code}, signal ${signal})`);
     if (state.child === child) { state.child = null; state.ready = null; }
   });
   return waitForBroker(b).then((ok) => {
-    if (ok) console.log(`  ✓ ${b.serviceId} ready at ${locatorLabel(b)}`);
+    if (ok) say(`  ✓ ${b.serviceId} ready at ${locatorLabel(b)}`);
     return ok;
   });
 }
@@ -1158,7 +1163,7 @@ function spawnBackend(state) {
   const { route } = state;
   return probePort(route.internalPort).then((alive) => {
     if (!alive) return startBackend(state);
-    console.log(
+    say(
       `  ≈ :${route.internalPort} already listening — adopting it for ${route.serviceId} ` +
       `(not started by this router; no duplicate spawned)`);
     state.adoptedBackend = true;
@@ -1172,15 +1177,15 @@ function startBackend(state) {
   state.adoptedBackend = false;
   const logFile = `/tmp/bosun-serve-${sanitize(route.serviceId)}.log`;
   const out = fs.openSync(logFile, "a");
-  console.log(`  ⟳ spawn ${route.serviceId}: ${route.launchCommand}  (cwd ${route.cwd}, log ${logFile})`);
+  say(`  ⟳ spawn ${route.serviceId}: ${route.launchCommand}  (cwd ${route.cwd}, log ${logFile})`);
   const child = spawn("bash", ["-c", route.launchCommand], { cwd: route.cwd, stdio: ["ignore", out, out], detached: true });
   state.child = child;
   child.on("exit", (code, signal) => {
-    console.log(`  ⏹ ${route.serviceId} exited (code ${code}, signal ${signal})`);
+    say(`  ⏹ ${route.serviceId} exited (code ${code}, signal ${signal})`);
     if (state.child === child) { state.child = null; state.ready = null; clearIdle(state); }
   });
   return waitForPort(route.internalPort, WAIT_TIMEOUT_MS).then(() => {
-    console.log(`  ✓ ${route.serviceId} listening on :${route.internalPort}`);
+    say(`  ✓ ${route.serviceId} listening on :${route.internalPort}`);
     bumpIdle(state);
   });
 }
@@ -1341,7 +1346,7 @@ function stopChild(state, label) {
     child.once("exit", () => finish(true));
     signalGroup(child, "SIGTERM");
     const hard = setTimeout(() => {
-      console.log(`  ⚑ ${label} ignored SIGTERM — SIGKILL`);
+      say(`  ⚑ ${label} ignored SIGTERM — SIGKILL`);
       signalGroup(child, "SIGKILL");
     }, STOP_GRACE_MS);
     const giveUp = setTimeout(() => finish(false), STOP_GRACE_MS + STOP_GIVEUP_MS);
@@ -1432,16 +1437,16 @@ function reapOrphanBackends(routes) {
     }
   };
   for (const v of victims) {
-    console.log(`  ☠ :${v.port} held by pid ${v.pid} — an orphaned ${v.serviceId} backend from a previous router: SIGTERM`);
+    say(`  ☠ :${v.port} held by pid ${v.pid} — an orphaned ${v.serviceId} backend from a previous router: SIGTERM`);
   }
   sweep("SIGTERM");
   return waitForPortsFree(victims.map((v) => v.port), STOP_GRACE_MS).then((held) => {
     if (held.length === 0) return victims;
-    console.log(`  ☠ still held after SIGTERM: ${held.map((p) => ":" + p).join(" ")} — SIGKILL`);
+    say(`  ☠ still held after SIGTERM: ${held.map((p) => ":" + p).join(" ")} — SIGKILL`);
     sweep("SIGKILL");
     return waitForPortsFree(held, STOP_GIVEUP_MS).then((stubborn) => {
       for (const port of stubborn) {
-        console.error(`  ✗ :${port} is STILL held after SIGKILL — the next lazy-spawn on it will fail`);
+        sayError(`  ✗ :${port} is STILL held after SIGKILL — the next lazy-spawn on it will fail`);
       }
       return victims;
     });
@@ -1494,7 +1499,7 @@ function reap(state) {
   // never reap a backend with a live upgraded (WebSocket) connection through it
   if (state.upgrades > 0) return;
   if (state.child) {
-    console.log(`  ⏏ ${state.route.serviceId} idle ${Math.round(state.route.idleTimeoutMs / 1000)}s — SIGTERM`);
+    say(`  ⏏ ${state.route.serviceId} idle ${Math.round(state.route.idleTimeoutMs / 1000)}s — SIGTERM`);
     // via stopBackend, so the state is cleared when the process is actually gone
     // and a request arriving mid-reap waits rather than racing it.
     stopBackend(state);

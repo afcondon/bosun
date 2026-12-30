@@ -47,6 +47,7 @@ import Data.Function.Uncurried (Fn1, Fn2, mkFn1, mkFn2)
 import Data.Nullable (Nullable, toMaybe, toNullable)
 import Effect (Effect)
 import Effect.Console (log)
+import Bosun.CLI.Log as Log
 import Effect.Ref as Ref
 import Effect.Uncurried (EffectFn1, runEffectFn1)
 import Foreign.Object as FO
@@ -326,27 +327,27 @@ serveFrom :: String -> String -> Maybe String -> Effect Json -> Effect Unit
 serveFrom label source sourceFile reread = do
   plan <- planOf <$> reread
   status <- resolveStatusPort
-  log ("bosun " <> version <> " — " <> label)
-  log ""
-  log (renderServePlan plan)
-  log ""
+  Log.log ("bosun " <> version <> " — " <> label)
+  Log.log ""
+  Log.log (renderServePlan plan)
+  Log.log ""
   -- A brokered service counts: a registry of nothing but brokered services
   -- (unix-socket daemons, say) binds no port and is still worth serving,
   -- because `/where` is the only door those have.
   if A.null plan.routes && A.null plan.redirects && A.null plan.brokered then
-    log "serve: nothing to serve (no routable, brokered or redirectable services). Exiting."
+    Log.log "serve: nothing to serve (no routable, brokered or redirectable services). Exiting."
   else do
-    log
+    Log.log
       ( "serve: binding " <> show (A.length plan.routes) <> " proxy + "
           <> show (A.length plan.brokered) <> " broker + "
           <> show (A.length plan.redirects) <> " redirect port(s); /state + /where on :"
           <> show status <> ". SIGHUP (or `bosun reload`) to reload. Lazy-spawn on first request. Ctrl-C to stop."
       )
-    log ""
+    Log.log ""
     ref <- Ref.new plan
     let
       reload = do
-        log "serve: reload — re-reading the registry"
+        Log.log "serve: reload — re-reading the registry"
         fresh <- planOf <$> reread
         previous <- Ref.read ref
         Ref.write fresh ref

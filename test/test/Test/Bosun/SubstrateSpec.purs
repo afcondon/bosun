@@ -15,7 +15,8 @@ module Test.Bosun.SubstrateSpec where
 import Prelude
 
 import Bosun.Atoms (ServiceId, mkServiceId)
-import Bosun.Report (renderHostedDrop, renderTeardown, renderTeardownSummary)
+import Bosun.CLI.Log (stamped)
+import Bosun.Report (appliedLine, renderHostedDrop, renderTeardown, renderTeardownSummary)
 import Bosun.Substrate (TeardownVerdict(..), allTeardownVerdicts, daemonize, OS(..), pidLease, pidStop, readTeardown, teardownSettled, teardownTag)
 import Data.Array as A
 import Data.String (Pattern(..))
@@ -75,6 +76,19 @@ spec = describe "Bosun.Substrate (teardown)" do
     -- A forced stop is a stop, and the sentence must say it was forced.
     it "a kill is reported as a stop that was not clean" $
       String.contains (Pattern "by force") (renderTeardown (sid "a") Killed) `shouldEqual` true
+
+  -- What a resident writes to a log it keeps for months (2026-12-30: the
+  -- Mini's was 421 MB, 92% of it whole commands on lines that succeeded).
+  describe "a resident's log line" do
+    it "a command that worked is logged by what was done and to which service" $
+      appliedLine "apply" (sid "chair-server") true "cd /somewhere && nohup node run.js &"
+        `shouldEqual` "  ✓ apply chair-server"
+    it "a command that failed is logged with the command" $
+      appliedLine "apply" (sid "chair-server") false "cd /somewhere && nohup node run.js &"
+        `shouldEqual` "  ✗ apply chair-server: cd /somewhere && nohup node run.js &"
+    it "every line of a text carries the time, and a blank line stays blank" $
+      stamped "2026-12-30 10:19:05" "supervise: reload\n\n  ✓ apply a"
+        `shouldEqual` "2026-12-30 10:19:05 supervise: reload\n\n2026-12-30 10:19:05   ✓ apply a"
 
   describe "renderTeardownSummary" do
 

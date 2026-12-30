@@ -5,6 +5,7 @@
 // HTTP to the PS callbacks. Same surface shape the Chair already speaks, so it
 // lights up against any executor (process via supervise, docker, …) unchanged.
 import http from "node:http";
+import { stamp } from "../Bosun.CLI.Log/foreign.js";
 
 // Effect Number — wall-clock ms at the seam (the pure core never reads the
 // clock; it only receives `now`, so it stays conformance-deterministic).
@@ -22,7 +23,7 @@ const CORS = {
 export const residentImpl = (host, admits, cfg) => {
   const tick = () => {
     try { cfg.tick(); }
-    catch (e) { console.error(`  ✗ tick: ${e && e.message ? e.message : e}`); }
+    catch (e) { console.error(`${stamp()}   ✗ tick: ${e && e.message ? e.message : e}`); }
   };
   // periodic tick; the substrate's initial bring-up/observe already ran in PS.
   setInterval(tick, cfg.intervalMs);
@@ -70,8 +71,8 @@ export const residentImpl = (host, admits, cfg) => {
   });
 
   server.on("error", (err) =>
-    console.error(`  ✗ resident /state :${cfg.statusPort} (${err.code || err.message})`));
+    console.error(`${stamp()}   ✗ resident /state :${cfg.statusPort} (${err.code || err.message})`));
   server.listen(cfg.statusPort, host, () =>
     console.log(
-      `  resident: /state + /control on ${host}:${cfg.statusPort}, tick ${cfg.intervalMs}ms. Ctrl-C to stop.`));
+      `${stamp()}   resident: /state + /control on ${host}:${cfg.statusPort}, tick ${cfg.intervalMs}ms. Ctrl-C to stop.`));
 };
