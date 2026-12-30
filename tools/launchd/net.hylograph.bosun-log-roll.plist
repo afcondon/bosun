@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rolls the root supervisor's log once an hour when it is over 20 MB
+     (tools/launchd/roll-log.sh says how and why). The same file serves
+     every machine: the paths come from $HOME, and the script's own failures
+     go to roll-log.err beside the log it rolls.
+     Install: copy to ~/Library/LaunchAgents and
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.hylograph.bosun-log-roll.plist
+     Run once now: launchctl kickstart gui/$(id -u)/net.hylograph.bosun-log-roll -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>net.hylograph.bosun-log-roll</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>"$HOME/work/afc-work/ShapedSteer/bosun/tools/launchd/roll-log.sh" 2>> "$HOME/Library/Logs/bosun-router/roll-log.err"</string>
+  </array>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
