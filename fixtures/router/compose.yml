@@ -96,8 +96,8 @@ services:
   # every-machine; 2026-12-09, AC). Reads snapshots from ~/.cache/hobgoblin
   # and the portfolio file under ~/work; observes nothing itself (a snapshot
   # is only as new as the last `hobgoblin observe`). Binds 127.0.0.1. Its
-  # page looks for the executor's door (`hobgoblin-run --serve`, run by hand,
-  # never supervised) on :3042, the default in code.
+  # page looks for the executor's door (`hobgoblin-door` below) on :3042, the
+  # default in code.
   hobgoblin:
     x-bosun:
       host: mbp
@@ -107,6 +107,40 @@ services:
         command: node bin/hobgoblin.mjs serve --port 3038 --portfolio /Users/afc/work/afc-work/docs/afc-work.portfolio
       expose:
         - host: 3038
+
+  # The door the page presses through (supervised here since 2026-12-31; run
+  # by hand before that): `hobgoblin-run --serve` runs lines of this machine's
+  # plan when the page asks. Binds 127.0.0.1. It may publish, open a
+  # repository, and rehearse or make a set move (the words it was run by hand
+  # with; Andrew).
+  # No depends_on either way: the page reads without the door.
+  hobgoblin-door:
+    x-bosun:
+      host: mbp
+      probe: tcp
+      process:
+        cwd: /Users/afc/work/afc-work/hobgoblin
+        command: node bin/hobgoblin-run.mjs --serve --allow-publish --allow-open --allow-set-move --portfolio /Users/afc/work/afc-work/docs/afc-work.portfolio --keep /Users/afc/.local/state/hobgoblin/history
+      expose:
+        - host: 3042
+
+  # Hobgoblin's exchange (added 2026-12-31; the Mini's since 2026-12-30): a
+  # read-only server of this machine's latest snapshot, which the other
+  # machine pulls after its own observe. It listens at the one address the
+  # name andrews-macbook-pro has on the private network (the portfolio file's
+  # `machine ... exchange 3043` line) and nowhere else, so `probe: tcp`, which
+  # may ask localhost, would read it down: the check asks for a listener on
+  # the port instead.
+  exchange:
+    x-bosun:
+      host: mbp
+      probe: exec
+      check: lsof -t -iTCP:3043 -sTCP:LISTEN
+      process:
+        cwd: /Users/afc/work/afc-work/hobgoblin
+        command: node bin/exchange.mjs serve --portfolio /Users/afc/work/afc-work/docs/afc-work.portfolio
+      expose:
+        - host: 3043
 
   # The live-coding rig, folded under the single root (2026-07-21). Was a
   # standalone ad-hoc `bosun supervise --port 3994`; now the launchd root
