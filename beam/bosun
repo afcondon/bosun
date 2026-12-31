@@ -115,7 +115,13 @@ NAME="${BOSUN_PROC_NAME:-$(proc_name "$@")}"
 unset BOSUN_PROC_NAME
 
 # The VM's arguments, the same whichever program starts it.
-set -- +Bd -noshell -pa "$HERE/ebin" -pa "$HERE/deps/yamerl/ebin" -eval '
+#
+# `-kernel standard_io_encoding unicode`: what is printed is UTF-8 whatever
+# the locale. Started by launchd or systemd there is no LANG, the VM takes
+# standard output for latin1, and every character past 255 is written as an
+# escape: a log said `\x{2713} apply brunel` for the tick, from the first
+# BEAM root (2026-11-16) until this line (2026-12-31).
+set -- +Bd -noshell -kernel standard_io_encoding unicode -pa "$HERE/ebin" -pa "$HERE/deps/yamerl/ebin" -eval '
   try ('"'"'bosun_cLI_main@ps'"'"':main())() of _ -> ok
   catch
     error:terminated -> halt(141);
